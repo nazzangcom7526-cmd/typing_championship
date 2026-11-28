@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.env
+.env.*
+*.db
+*.db-*
+*.sqlite*
+data/
+backups/
+exports/
+*.xlsx
+*.log
+build/
+dist/
+*.spec

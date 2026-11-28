@@ -1,0 +1,22 @@
+name: Build Windows prototype
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt "pyinstaller>=6,<7"
+      - run: python -m pytest -q
+      - run: python -m PyInstaller --noconfirm --clean --onefile --name Typing_Championship --add-data "championship/web;championship/web" --collect-submodules uvicorn app.py
+      - name: EXE help smoke test
+        run: .\dist\Typing_Championship.exe --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Typing_Championship_Windows_Prototype
+          path: dist/Typing_Championship.exe
