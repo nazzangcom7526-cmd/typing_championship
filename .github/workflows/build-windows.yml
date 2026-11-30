@@ -1,6 +1,8 @@
 name: Build Windows prototype
 on:
   workflow_dispatch:
+  push:
+    branches: ['v0.6-launcher']
 permissions:
   contents: read
 jobs:
@@ -16,7 +18,9 @@ jobs:
       - run: python -m PyInstaller --noconfirm --clean --onefile --name Typing_Championship --add-data "championship/web;championship/web" --collect-submodules uvicorn app.py
       - name: EXE help smoke test
         run: .\dist\Typing_Championship.exe --help
+      - name: Bundled launcher import and Tcl smoke test
+        run: .\dist\Typing_Championship.exe --launcher-check
       - uses: actions/upload-artifact@v4
         with:
-          name: Typing_Championship_Windows_Prototype
+          name: Typing_Championship_Windows_${{ github.ref_name }}
           path: dist/Typing_Championship.exe

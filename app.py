@@ -268,7 +268,10 @@ def main():
     finally:player.should_exit=True;worker.join(timeout=10);player_sock.close();admin_sock.close()
 
 if __name__=='__main__':
-    if sys.argv[1:] == ['--gui'] or (getattr(sys,'frozen',False) and len(sys.argv)==1):
+    if sys.argv[1:] == ['--launcher-check']:
+        from championship import launcher
+        print('Tcl runtime:', launcher.tk.Tcl().eval('info patchlevel'))
+    elif sys.argv[1:] == ['--gui'] or (getattr(sys,'frozen',False) and len(sys.argv)==1):
         from championship.launcher import run_launcher
         run_launcher(create_app)
     else:
