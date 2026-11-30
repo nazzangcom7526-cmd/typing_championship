@@ -5,7 +5,7 @@ import os
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
-from .storage import SCHEMA, LEGACY_SCHEMA
+from .storage import SCHEMA, LEGACY_SCHEMA, TIMING_SCHEMA
 
 
 def readonly(path):
@@ -26,7 +26,7 @@ def validate(conn):
     conn.execute("PRAGMA trusted_schema=OFF")
     query = "SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
     actual_objects = set(conn.execute(query))
-    for schema in (SCHEMA, LEGACY_SCHEMA):
+    for schema in (SCHEMA, TIMING_SCHEMA, LEGACY_SCHEMA):
         with closing(sqlite3.connect(":memory:")) as expected:
             expected.executescript(schema)
             if signature(conn) == signature(expected) and actual_objects == set(expected.execute(query)):

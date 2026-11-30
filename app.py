@@ -13,10 +13,6 @@ WEB=Path(__file__).resolve().parent/'championship'/'web'
 COOKIE='typing_ticket'
 ADMIN='typing_admin'
 
-def event_banner_path():
-    root = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
-    return root / 'event-banner.jpg'
-
 def create_app(role, store=None, admin_key=None):
     if role not in ('participant','admin'): raise ValueError('unknown role')
     store=store or Store(Path(os.environ.get('TEMP','/tmp'))/'typing_dev.sqlite')
@@ -70,12 +66,9 @@ def create_app(role, store=None, admin_key=None):
             if len(q)>=20: raise HTTPException(429,'잠시 후 다시 시도하세요.')
             q.append(now)
     if role=='participant':
-        @app.get('/event-banner')
-        def event_banner():
-            path = event_banner_path()
-            if not path.is_file() or path.stat().st_size > 8 * 1024 * 1024:
-                raise HTTPException(404, 'Event banner unavailable')
-            return FileResponse(path, media_type='image/jpeg')
+        @app.get('/api/presentation')
+        def presentation():
+            return store.presentation()
         @app.post('/api/join')
         def join(request:Request,response:Response):
             token,status=store.join(cookie(request) or None)
@@ -144,6 +137,14 @@ def create_app(role, store=None, admin_key=None):
             auth_rate(request)
             if not secrets.compare_digest(str(data.get('key','')),admin_key):raise HTTPException(403,'관리자 코드가 올바르지 않습니다.')
             response.set_cookie(ADMIN,admin_key,httponly=True,samesite='strict');return {'ok':True}
+        @app.get('/api/admin/presentation')
+        def get_presentation(request:Request):
+            admin_auth(request)
+            return store.presentation()
+        @app.post('/api/admin/presentation')
+        def set_presentation(request:Request,data:dict):
+            admin_auth(request)
+            return store.set_presentation(data.get('team_name'))
         @app.get('/api/admin/summary')
         def summary(request:Request):
             admin_auth(request)

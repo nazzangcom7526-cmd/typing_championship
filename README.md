@@ -49,3 +49,6 @@ Place a JPEG named `event-banner.jpg` beside the Windows EXE (or app.py when run
 
 ### V0.6 participant statistics
 Public participant rankings and the participant rank API are removed; administrator rankings and XLSX remain. Participants see their own results and anonymous per-contest/version completion counts and mean CPM/accuracy/time. Mean values use accepted completed attempts averaged per user first and require at least 5 distinct users. Sentence timings use server receipt intervals and start timestamp; historic attempts have no invented timings. Existing databases are migrated on startup; legacy backups remain supported.
+
+### V0.7 embedded arena and team branding
+The offline SVG arena background is bundled in the single EXE. It is a new vector design in the previous neon arena style, not the previous raster poster. The team title is editable in administrator > 메인 화면 설정 and is saved in SQLite. Set the actual team name locally (the public repo defaults to a generic title). The participant page uses textContent and refreshes branding on page reload. Made by Famous appears in the footer. No sidecar event-banner.jpg required. Existing records and anonymous stats remain.

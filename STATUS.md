@@ -35,3 +35,6 @@
 - V0.6 optional local event poster: responsive participant home banner, original design fallback, participant-only image endpoint, tests added. Artwork is supplied locally alongside the EXE rather than committed to the public repository.
 
 - Participant rank buttons, podium and public rank API removed; administrator ranking unchanged. Anonymous statistics page added, including completion counts and per-sentence average CPM, accuracy and duration. Minimum 5 distinct accepted participants per average; no names, IDs or rankings returned. Legacy data retained; per-sentence elapsed collection starts after update. Tests added; verification pending.
+
+# V0.7 embedded artwork and editable branding
+- Embedded offline SVG arena, live text team title, Passion4Dream / Typing Championship, Made by Famous footer. Admin-only branding settings persisted in the DB. Legacy backups (before timings and before branding) remain supported. No public commit of team-specific poster or team name. Tests added; Windows and visual verification pending.

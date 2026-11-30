@@ -23,6 +23,12 @@ SCHEMA += """
 CREATE TABLE IF NOT EXISTS answer_timing(attempt_id TEXT NOT NULL, ordinal INTEGER NOT NULL, submitted_at REAL NOT NULL, elapsed REAL NOT NULL CHECK(elapsed>0), PRIMARY KEY(attempt_id,ordinal), FOREIGN KEY(attempt_id,ordinal) REFERENCES answers(attempt_id,ordinal));
 """
 
+# V0.7 presentation settings, independent from contest records.
+TIMING_SCHEMA=SCHEMA
+SCHEMA += """
+CREATE TABLE IF NOT EXISTS presentation_settings(id INTEGER PRIMARY KEY CHECK(id=1), team_name TEXT NOT NULL);
+"""
+
 def digest(token): return hashlib.sha256(token.encode()).hexdigest()
 def password_hash(password):
     salt=secrets.token_hex(16)
@@ -202,3 +208,18 @@ class Store:
                 WHERE s.version_id=? ORDER BY s.ordinal""",(version_id,version_id)).fetchall()
             totals.pop('n')
             return {**participation,**totals,'sentences':[dict(r) for r in rows],'min_sample':5}
+
+    def presentation(self):
+        with self.connect() as c:
+            row=c.execute("SELECT team_name FROM presentation_settings WHERE id=1").fetchone()
+            return {"team_name":row[0] if row else "우리 팀"}
+
+    def set_presentation(self,team_name):
+        if not isinstance(team_name,str):
+            raise ValueError("팀명을 입력하세요.")
+        team_name=unicodedata.normalize("NFC",team_name).strip()
+        if not 1<=len(team_name)<=40 or any(unicodedata.category(x).startswith("C") for x in team_name):
+            raise ValueError("팀명은 1~40자이며 줄바꿈과 제어 문자를 사용할 수 없습니다.")
+        with self.connect(True) as c:
+            c.execute("INSERT INTO presentation_settings(id,team_name) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET team_name=excluded.team_name",(team_name,))
+        return {"team_name":team_name}

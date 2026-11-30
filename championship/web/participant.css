@@ -17,3 +17,15 @@
 @media(max-width:650px){.hero.has-event-banner{border-radius:13px;margin-top:16px}}
 
 .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:16px 0 22px}.stats-grid .metric strong{font-size:clamp(23px,3vw,36px)}.stats-sentences{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:12px}.sentence-stat{border:1px solid var(--line);background:#111713;padding:16px;border-radius:12px;min-width:0}.stats-line{display:flex;justify-content:space-between;gap:10px}.stats-progress{margin:12px 0 8px}.sentence-stat p{margin:5px 0 0}@media(max-width:420px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stats-sentences{grid-template-columns:1fr}}
+
+/* Fully embedded, offline arena artwork. Live HTML title is editable independently. */
+.hero.embedded-arena{display:grid;place-items:center;aspect-ratio:16/9;min-height:0;position:relative;background:#06121e url('/static/arena-background.svg') center/cover no-repeat;border-color:#3e6455;box-shadow:0 16px 45px #0006;overflow:hidden;isolation:isolate}
+.arena-brand{width:94%;padding:0 3%;text-align:center;position:relative;z-index:1;transform:translateY(-1%);filter:drop-shadow(0 5px 12px #000)}
+.hero.embedded-arena h1{font-family:Arial,"Malgun Gothic",system-ui,sans-serif;font-size:clamp(22px,5.6vw,76px);font-weight:950;line-height:1.12;letter-spacing:-.055em;font-style:italic;overflow-wrap:anywhere;max-width:100%;color:#f3f8fd;text-shadow:0 3px 0 #6a7b85,0 7px 15px #000}
+.hero.embedded-arena h1 em{color:#d4fc50;white-space:nowrap;text-shadow:0 3px 0 #6b9617,0 0 28px #a5f72b50}
+.arena-wordmark{font-size:clamp(16px,3.8vw,48px);font-style:italic;font-weight:900;letter-spacing:.015em;margin:clamp(7px,1.6vw,19px) auto 0;border-top:2px solid #c7ff42;padding-top:clamp(5px,1vw,12px);width:min(78%,620px)}
+.arena-subtitle{color:#e0e8ef;font-size:clamp(10px,1.5vw,19px);font-weight:650;font-style:italic;letter-spacing:.22em;margin-top:4px}
+.compact .hero.embedded-arena{display:none}
+.footer{flex-wrap:wrap}.made-by{flex-basis:100%;text-align:center;font-size:10px;letter-spacing:.06em;color:#8c9b90;font-weight:400;text-transform:none}
+.logo>div{min-width:0;overflow-wrap:anywhere}.logo{min-width:0}.top-actions{flex-shrink:0}
+@media(max-width:650px){.hero.embedded-arena{border-radius:13px;margin-top:16px}.arena-brand{width:98%;padding:0 2%}.arena-subtitle{letter-spacing:.10em}.logo{font-size:15px}.logo small{letter-spacing:.6px}.arena-wordmark{width:82%}}

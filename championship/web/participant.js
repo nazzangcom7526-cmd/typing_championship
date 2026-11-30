@@ -57,17 +57,14 @@ async function stats(v,title='타자대회'){
 }
 $('my-records').addEventListener('click',()=>run(history));$('leave').addEventListener('click',()=>run(async()=>{if(busy)return;if(game&&!confirm('진행 중인 도전이 취소됩니다. 퇴장할까요?'))return;busy=true;stop();try{await api('/api/leave',{});game=null;user=null;lastState='released';$('leave').hidden=true;connection('미접속');const panel=center('SEE YOU NEXT TIME','퇴장했습니다.','참여해 주셔서 감사합니다.');panel.append(group('actions',button('다시 입장',join)));show('released',panel)}catch(e){schedule();throw e}finally{busy=false}}));run(join);
 
-// Optional local event poster. Keep the original hero when no poster is supplied.
-(() => {
-  const banner = document.getElementById('event-banner');
-  const hero = document.getElementById('hero');
-  if (!banner || !hero) return;
-  banner.addEventListener('load', () => {
-    if (!banner.naturalWidth) return;
-    hero.classList.add('has-event-banner');
-    banner.hidden = false;
-    hero.querySelector('.hero-copy').hidden = true;
-    hero.querySelector('.art').hidden = true;
-  });
-  banner.src = '/event-banner';
-})();
+
+// Brand is text, not part of the artwork; never interpret administrator input as HTML.
+async function loadPresentation(){
+  try {
+    const r=await api('/api/presentation');
+    $('arena-team').textContent=r.team_name;
+    $('header-team').textContent=r.team_name;
+    document.title=r.team_name+' 타자대회 · Passion4Dream';
+  } catch (_) { /* built-in generic title remains available */ }
+}
+loadPresentation();
