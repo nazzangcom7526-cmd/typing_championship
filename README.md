@@ -36,3 +36,10 @@ Responsive TYPE / ARENA participant UI, built with local HTML/CSS/JS. Live value
 
 ### v0.5 참가자 화면
 TYPE / ARENA 디자인 유지, 명예의 전당 상위 3위 시상대, 공식 개인 최고 기록 경신 표시, 타자 입력 가독성과 장문 자동 스크롤 개선. 관리자 화면 및 100명 입장/500명 대기 정책 유지.
+
+
+## V0.6 desktop launcher (development branch)
+- Windows EXE without arguments opens the Tk desktop launcher; source test: python app.py --gui. Existing CLI flags and --help still work.
+- Start/stop both servers, select ports and approved LAN test mode, copy participant URL and temporary admin code, open browser screens.
+- Back up/restore SQLite while every server version is stopped. Restore verifies schema/integrity and creates a safety backup before replacing records. Backup files include sensitive account data and must remain protected.
+- Default persistent directory and V0.5 participant/admin web UI unchanged. No production TLS or load testing included.

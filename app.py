@@ -267,4 +267,9 @@ def main():
     try:admin.run(sockets=[admin_sock])
     finally:player.should_exit=True;worker.join(timeout=10);player_sock.close();admin_sock.close()
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    if sys.argv[1:] == ['--gui'] or (getattr(sys,'frozen',False) and len(sys.argv)==1):
+        from championship.launcher import run_launcher
+        run_launcher(create_app)
+    else:
+        main()

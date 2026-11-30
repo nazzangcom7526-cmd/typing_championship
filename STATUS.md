@@ -25,3 +25,9 @@
 - v0.4 메인 배너·키캡·다크 그린/라임 유지. 1~3위 시상대(2/1/3 배치), 공식 순위 TOP 100, 첫 공식 기록/개인 최고 기록 경신 표시, 제시 문장/입력 구분, 장문 입력 시 현재 위치 자동 스크롤, 짧은 화면 전환 효과(모션 감소 설정 지원) 추가.
 - 최고 기록 판정은 서버에서 동일 문장 버전의 기존 인정 기록과 비교(CPM, 정확도, 소요시간 순). 검토 중/무효 기록은 최고 기록 아님. DB 스키마 변경 없음.
 - pytest 13개, node 문법 검사, Chromium UI smoke 통과(시상대 테스트 선수 3명 포함). 실제 OS IME, 네트워크 부하, Windows EXE, 사내망 검증은 아직 없음. 관리자 UI와 정원 정책 그대로 유지. GitHub/Codex 커밋 미실행.
+
+
+# V0.6 launcher development branch
+- Desktop server controller, lifecycle thread, local-only admin, explicit LAN test opt-in, address/code copy, browser links, persistent path display and offline database snapshot/restore with safety backup.
+- Added automated real localhost HTTP lifecycle, port conflict, backup/restore and invalid backup tests. CI and Windows EXE GUI verification pending at commit time.
+- V0.5 main remains unchanged. Real company data, HTTPS and 100+500 load test remain outside this development build.
