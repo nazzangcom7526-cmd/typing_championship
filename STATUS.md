@@ -31,3 +31,5 @@
 - Desktop server controller, lifecycle thread, local-only admin, explicit LAN test opt-in, address/code copy, browser links, persistent path display and offline database snapshot/restore with safety backup.
 - Added automated real localhost HTTP lifecycle, port conflict, backup/restore and invalid backup tests. CI and Windows EXE GUI verification pending at commit time.
 - V0.5 main remains unchanged. Real company data, HTTPS and 100+500 load test remain outside this development build.
+
+- V0.6 optional local event poster: responsive participant home banner, original design fallback, participant-only image endpoint, tests added. Artwork is supplied locally alongside the EXE rather than committed to the public repository.

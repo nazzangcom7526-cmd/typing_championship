@@ -3,7 +3,7 @@ import argparse, io, os, secrets, socket, sqlite3, sys, threading, time, webbrow
 from pathlib import Path
 from collections import defaultdict, deque
 from fastapi import FastAPI, Request, HTTPException, Response
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from openpyxl import Workbook
 from championship.storage import Store
@@ -12,6 +12,10 @@ from championship.scoring import units
 WEB=Path(__file__).resolve().parent/'championship'/'web'
 COOKIE='typing_ticket'
 ADMIN='typing_admin'
+
+def event_banner_path():
+    root = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
+    return root / 'event-banner.jpg'
 
 def create_app(role, store=None, admin_key=None):
     if role not in ('participant','admin'): raise ValueError('unknown role')
@@ -66,6 +70,12 @@ def create_app(role, store=None, admin_key=None):
             if len(q)>=20: raise HTTPException(429,'잠시 후 다시 시도하세요.')
             q.append(now)
     if role=='participant':
+        @app.get('/event-banner')
+        def event_banner():
+            path = event_banner_path()
+            if not path.is_file() or path.stat().st_size > 8 * 1024 * 1024:
+                raise HTTPException(404, 'Event banner unavailable')
+            return FileResponse(path, media_type='image/jpeg')
         @app.post('/api/join')
         def join(request:Request,response:Response):
             token,status=store.join(cookie(request) or None)

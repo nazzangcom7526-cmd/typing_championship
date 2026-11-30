@@ -43,3 +43,6 @@ TYPE / ARENA 디자인 유지, 명예의 전당 상위 3위 시상대, 공식 �
 - Start/stop both servers, select ports and approved LAN test mode, copy participant URL and temporary admin code, open browser screens.
 - Back up/restore SQLite while every server version is stopped. Restore verifies schema/integrity and creates a safety backup before replacing records. Backup files include sensitive account data and must remain protected.
 - Default persistent directory and V0.5 participant/admin web UI unchanged. No production TLS or load testing included.
+
+### Optional event poster
+Place a JPEG named `event-banner.jpg` beside the Windows EXE (or app.py when running from source). The participant home screen automatically replaces its original hero with this local poster when it loads; missing/unreadable images retain the original layout. No Internet connection is required. Keep internal event artwork off public repositories. Maximum file size: 8 MiB.

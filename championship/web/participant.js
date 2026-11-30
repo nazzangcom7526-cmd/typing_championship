@@ -43,3 +43,18 @@ async function history(){const rows=await api('/api/history');show('history',hea
 function podium(rows){const podium=group('podium');for(const i of [1,0,2]){const r=rows[i];const card=group('podium-card place-'+(i+1),el('span',i===0?'CHAMPION':i===1?'RUNNER UP':'THIRD PLACE','podium-kicker'),el('span',String(i+1).padStart(2,'0'),'podium-medal'),el('h3',r?r.name:'아직 기록 없음'),el('strong',r?r.cpm.toFixed(1):'—','podium-score'),el('span',r?`타/분 · 정확도 ${r.accuracy.toFixed(2)}%`:'다음 도전자를 기다립니다.','muted'));podium.append(card)}return podium}
 async function rank(v,title='타자대회'){const rows=await api('/api/rank/'+v);show('rank',heading('HALL OF FAME','대회 순위 TOP 100',title+' · 인정된 개인 최고 기록 기준',button('← 대회 목록',lobby,'quiet')),podium(rows),group('surface',el('p','LEADERBOARD / 전체 순위','eyebrow'),table(rows,[['rank','순위'],['name','이름'],['cpm','타수'],['accuracy','정확도'],['elapsed','초']])))}
 $('my-records').addEventListener('click',()=>run(history));$('leave').addEventListener('click',()=>run(async()=>{if(busy)return;if(game&&!confirm('진행 중인 도전이 취소됩니다. 퇴장할까요?'))return;busy=true;stop();try{await api('/api/leave',{});game=null;user=null;lastState='released';$('leave').hidden=true;connection('미접속');const panel=center('SEE YOU NEXT TIME','퇴장했습니다.','참여해 주셔서 감사합니다.');panel.append(group('actions',button('다시 입장',join)));show('released',panel)}catch(e){schedule();throw e}finally{busy=false}}));run(join);
+
+// Optional local event poster. Keep the original hero when no poster is supplied.
+(() => {
+  const banner = document.getElementById('event-banner');
+  const hero = document.getElementById('hero');
+  if (!banner || !hero) return;
+  banner.addEventListener('load', () => {
+    if (!banner.naturalWidth) return;
+    hero.classList.add('has-event-banner');
+    banner.hidden = false;
+    hero.querySelector('.hero-copy').hidden = true;
+    hero.querySelector('.art').hidden = true;
+  });
+  banner.src = '/event-banner';
+})();
