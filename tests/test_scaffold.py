@@ -38,7 +38,10 @@ def test_end_to_end(apps):
         result=post(p,'/api/submit',{'id':game['id'],'ordinal':i,'text':t})
     assert result['accuracy']==100 and result['review']=='accepted'
     assert len(p.get('/api/history').json())==1
-    assert len(p.get('/api/rank/'+str(c['version'])).json())==1
+    assert p.get('/api/rank/'+str(c['version'])).status_code==404
+    stats=p.get('/api/stats/'+str(c['version'])).json()
+    assert stats['participants']==1 and stats['avg_cpm'] is None
+    assert all(s['avg_cpm'] is None for s in stats['sentences'])
     assert a.get('/api/admin/summary').json()['attempts']==1
     response=a.get('/api/admin/export');assert response.status_code==200
     wb=load_workbook(io.BytesIO(response.content));assert wb.sheetnames==['회원','전체 기록','최고 기록'];assert wb['회원']['B2'].data_type=='s'

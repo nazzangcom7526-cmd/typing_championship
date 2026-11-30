@@ -46,3 +46,6 @@ TYPE / ARENA 디자인 유지, 명예의 전당 상위 3위 시상대, 공식 �
 
 ### Optional event poster
 Place a JPEG named `event-banner.jpg` beside the Windows EXE (or app.py when running from source). The participant home screen automatically replaces its original hero with this local poster when it loads; missing/unreadable images retain the original layout. No Internet connection is required. Keep internal event artwork off public repositories. Maximum file size: 8 MiB.
+
+### V0.6 participant statistics
+Public participant rankings and the participant rank API are removed; administrator rankings and XLSX remain. Participants see their own results and anonymous per-contest/version completion counts and mean CPM/accuracy/time. Mean values use accepted completed attempts averaged per user first and require at least 5 distinct users. Sentence timings use server receipt intervals and start timestamp; historic attempts have no invented timings. Existing databases are migrated on startup; legacy backups remain supported.

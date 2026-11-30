@@ -33,3 +33,5 @@
 - V0.5 main remains unchanged. Real company data, HTTPS and 100+500 load test remain outside this development build.
 
 - V0.6 optional local event poster: responsive participant home banner, original design fallback, participant-only image endpoint, tests added. Artwork is supplied locally alongside the EXE rather than committed to the public repository.
+
+- Participant rank buttons, podium and public rank API removed; administrator ranking unchanged. Anonymous statistics page added, including completion counts and per-sentence average CPM, accuracy and duration. Minimum 5 distinct accepted participants per average; no names, IDs or rankings returned. Legacy data retained; per-sentence elapsed collection starts after update. Tests added; verification pending.

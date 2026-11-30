@@ -17,6 +17,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_ticket_per_user ON tickets(user_id) WHERE 
 CREATE INDEX IF NOT EXISTS attempts_rank ON attempts(version_id,state,review,user_id,cpm);
 '''
 
+# Preserve the original schema for restoring backups created before sentence timing.
+LEGACY_SCHEMA=SCHEMA
+SCHEMA += """
+CREATE TABLE IF NOT EXISTS answer_timing(attempt_id TEXT NOT NULL, ordinal INTEGER NOT NULL, submitted_at REAL NOT NULL, elapsed REAL NOT NULL CHECK(elapsed>0), PRIMARY KEY(attempt_id,ordinal), FOREIGN KEY(attempt_id,ordinal) REFERENCES answers(attempt_id,ordinal));
+"""
+
 def digest(token): return hashlib.sha256(token.encode()).hexdigest()
 def password_hash(password):
     salt=secrets.token_hex(16)
@@ -139,7 +145,12 @@ class Store:
             if not a or ordinal!=c.execute('SELECT COUNT(*)+1 FROM answers WHERE attempt_id=?',(aid,)).fetchone()[0]: raise ValueError('out of order or duplicate')
             elapsed=now-a['started']
             if elapsed<=0 or elapsed>7200: raise ValueError('invalid elapsed time')
+            previous_time = c.execute("SELECT submitted_at FROM answer_timing WHERE attempt_id=? AND ordinal=?",(aid,ordinal-1)).fetchone()
+            duration = now - (previous_time[0] if previous_time else a['started'])
             c.execute('INSERT INTO answers VALUES(?,?,?,?,?,?)',(aid,ordinal,submitted,*score))
+            # Never infer a missing previous timestamp for an existing legacy attempt.
+            if duration > 0 and (ordinal == 1 or previous_time is not None):
+                c.execute('INSERT INTO answer_timing VALUES(?,?,?,?)',(aid,ordinal,now,duration))
             if flagged: c.execute("UPDATE attempts SET review='flagged' WHERE id=?",(aid,))
             nxt=c.execute('SELECT text FROM sentences WHERE version_id=? AND ordinal=?',(a['version_id'],ordinal+1)).fetchone()
             if nxt: return {'next':nxt[0],'ordinal':ordinal+1}
@@ -159,3 +170,35 @@ class Store:
     def leaderboard(self,version_id):
         with self.connect() as c:
             return [dict(r) for r in c.execute('''WITH ranked AS (SELECT a.*,u.name,ROW_NUMBER() OVER(PARTITION BY a.user_id ORDER BY cpm DESC,accuracy DESC,elapsed,ended,a.id) AS rn FROM attempts a JOIN users u ON a.user_id=u.id WHERE version_id=? AND state='completed' AND review='accepted') SELECT name,user_id,cpm,accuracy,elapsed,ended FROM ranked WHERE rn=1 ORDER BY cpm DESC,accuracy DESC,elapsed,ended,user_id''',(version_id,))]
+
+    def public_stats(self,version_id):
+        """Anonymous aggregates only. One average per person, then across people."""
+        with self.connect() as c:
+            c.execute('BEGIN')
+            v=c.execute("SELECT id FROM versions WHERE id=?",(version_id,)).fetchone()
+            if not v: raise ValueError('unknown version')
+            participation=dict(c.execute("""SELECT COUNT(DISTINCT user_id) participants, COUNT(*) completions
+                FROM attempts WHERE version_id=? AND state='completed' AND review!='rejected'""",(version_id,)).fetchone())
+            totals=dict(c.execute("""WITH per_person AS (
+                SELECT user_id,AVG(cpm) cpm,AVG(accuracy) accuracy,AVG(elapsed) elapsed
+                FROM attempts WHERE version_id=? AND state='completed' AND review='accepted' GROUP BY user_id)
+                SELECT COUNT(*) n,AVG(cpm) avg_cpm,AVG(accuracy) avg_accuracy,AVG(elapsed) avg_elapsed FROM per_person""",(version_id,)).fetchone())
+            if totals['n'] < 5:
+                for key in ('avg_cpm','avg_accuracy','avg_elapsed'): totals[key]=None
+            rows=c.execute("""WITH per_person AS (
+                SELECT a.user_id,b.ordinal,AVG(60.0*b.correct/t.elapsed) cpm,
+                AVG(CASE WHEN b.denominator>0 THEN 100.0*(1.0-b.errors*1.0/b.denominator) ELSE 0 END) accuracy,
+                AVG(t.elapsed) elapsed
+                FROM attempts a JOIN answers b ON b.attempt_id=a.id
+                JOIN answer_timing t ON t.attempt_id=b.attempt_id AND t.ordinal=b.ordinal
+                WHERE a.version_id=? AND a.state='completed' AND a.review='accepted'
+                GROUP BY a.user_id,b.ordinal),
+                metrics AS (SELECT ordinal,COUNT(*) n,AVG(cpm) avg_cpm,AVG(accuracy) avg_accuracy,AVG(elapsed) avg_elapsed
+                FROM per_person GROUP BY ordinal)
+                SELECT s.ordinal,CASE WHEN m.n>=5 THEN m.avg_cpm END avg_cpm,
+                CASE WHEN m.n>=5 THEN m.avg_accuracy END avg_accuracy,
+                CASE WHEN m.n>=5 THEN m.avg_elapsed END avg_elapsed
+                FROM sentences s LEFT JOIN metrics m ON s.ordinal=m.ordinal
+                WHERE s.version_id=? ORDER BY s.ordinal""",(version_id,version_id)).fetchall()
+            totals.pop('n')
+            return {**participation,**totals,'sentences':[dict(r) for r in rows],'min_sample':5}

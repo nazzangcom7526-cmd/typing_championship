@@ -134,9 +134,10 @@ def create_app(role, store=None, admin_key=None):
         def history(request:Request):
             _,uid=authorized(request)
             with store.connect() as c:return [dict(r) for r in c.execute("SELECT c.title,v.number,a.cpm,a.accuracy,a.elapsed,a.review,a.ended FROM attempts a JOIN versions v ON v.id=a.version_id JOIN contests c ON c.id=v.contest_id WHERE a.user_id=? AND a.state='completed' ORDER BY a.ended DESC LIMIT 200",(uid,))]
-        @app.get('/api/rank/{version_id}')
-        def rank(request:Request,version_id:int):
-            authorized(request);return store.leaderboard(version_id)[:100]
+        @app.get('/api/stats/{version_id}')
+        def stats(request:Request,version_id:int):
+            authorized(request)
+            return store.public_stats(version_id)
     else:
         @app.post('/api/admin/login')
         def login(request:Request,response:Response,data:dict):

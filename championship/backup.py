@@ -5,7 +5,7 @@ import os
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
-from .storage import SCHEMA
+from .storage import SCHEMA, LEGACY_SCHEMA
 
 
 def readonly(path):
@@ -24,16 +24,15 @@ def signature(conn):
 
 def validate(conn):
     conn.execute("PRAGMA trusted_schema=OFF")
-    with closing(sqlite3.connect(":memory:")) as expected:
-        expected.executescript(SCHEMA)
-        if signature(conn) != signature(expected):
-            raise ValueError("Incompatible championship database schema")
-        expected_objects = set(expected.execute(
-            "SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"))
-        actual_objects = set(conn.execute(
-            "SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"))
-        if expected_objects != actual_objects:
-            raise ValueError("Unexpected database objects")
+    query = "SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
+    actual_objects = set(conn.execute(query))
+    for schema in (SCHEMA, LEGACY_SCHEMA):
+        with closing(sqlite3.connect(":memory:")) as expected:
+            expected.executescript(schema)
+            if signature(conn) == signature(expected) and actual_objects == set(expected.execute(query)):
+                break
+    else:
+        raise ValueError("Incompatible championship database schema or unexpected objects")
     if conn.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
         raise ValueError("Database integrity check failed")
     if conn.execute("PRAGMA foreign_key_check").fetchone() is not None:
