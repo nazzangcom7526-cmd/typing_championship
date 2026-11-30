@@ -38,3 +38,6 @@
 
 # V0.7 embedded artwork and editable branding
 - Embedded offline SVG arena, live text team title, Passion4Dream / Typing Championship, Made by Famous footer. Admin-only branding settings persisted in the DB. Legacy backups (before timings and before branding) remain supported. No public commit of team-specific poster or team name. Tests added; Windows and visual verification pending.
+
+# V0.8 cinematic participant artwork
+- Original vector placeholder replaced with generated text-free cinematic arena JPEG. Asset verified against the local source SHA-256. Independent editable team title, responsive sizing, branded footer, signup/login, anonymous statistics and admin-only ranking remain. Single EXE includes the static image through the existing PyInstaller data rule. Build adds bundled JPEG integrity check. Windows runtime and real LAN load remain subject to verification.

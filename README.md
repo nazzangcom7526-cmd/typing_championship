@@ -52,3 +52,6 @@ Public participant rankings and the participant rank API are removed; administra
 
 ### V0.7 embedded arena and team branding
 The offline SVG arena background is bundled in the single EXE. It is a new vector design in the previous neon arena style, not the previous raster poster. The team title is editable in administrator > 메인 화면 설정 and is saved in SQLite. Set the actual team name locally (the public repo defaults to a generic title). The participant page uses textContent and refreshes branding on page reload. Made by Famous appears in the footer. No sidecar event-banner.jpg required. Existing records and anonymous stats remain.
+
+### V0.8 cinematic embedded arena
+The participant hero now uses the generated, text-free 1672×941 JPEG artwork bundled inside the EXE (363312 bytes). Editable team title, fixed Passion4Dream and Typing Championship, participant signup/login, anonymous statistics, personal records, and Made by Famous remain. Set the team name in administrator > 메인 화면 설정; no separate image file or Internet access needed. The build checks the exact bundled JPEG SHA-256. The public repository contains generic artwork only, not the actual team name or event records.

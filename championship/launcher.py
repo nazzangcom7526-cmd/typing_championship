@@ -1,4 +1,4 @@
-"""TYPE / ARENA V0.6 desktop control panel (Tk, standard library)."""
+"""TYPE / ARENA V0.8 desktop control panel (Tk, standard library)."""
 import os
 import queue
 import sys
@@ -15,7 +15,7 @@ from .backup import snapshot, restore
 
 def run_launcher(create_app):
     root = tk.Tk()
-    root.title("TYPE / ARENA  |  V0.6 Server Control")
+    root.title("TYPE / ARENA  |  V0.8 Server Control")
     root.geometry("790x690")
     root.minsize(720, 660)
     root.configure(bg="#101b24")
@@ -61,7 +61,7 @@ def run_launcher(create_app):
     header = tk.Frame(root, bg="#101b24", padx=24, pady=15)
     header.pack(fill="x")
     label(header, "TYPE / ARENA", 24, "#c9f75d", "#101b24", True).pack(fill="x")
-    label(header, "TOURNAMENT SERVER  /  V0.6 PROTOTYPE", 10, "#a2b5bf", "#101b24").pack(fill="x")
+    label(header, "TOURNAMENT SERVER  /  V0.8 PROTOTYPE", 10, "#a2b5bf", "#101b24").pack(fill="x")
 
     mode = section("01  서버 운영")
     status = tk.StringVar(value="●  서버 정지")

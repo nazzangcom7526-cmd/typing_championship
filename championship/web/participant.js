@@ -63,6 +63,10 @@ async function loadPresentation(){
   try {
     const r=await api('/api/presentation');
     $('arena-team').textContent=r.team_name;
+    const brand=document.querySelector('.arena-brand');
+    const length=Array.from(r.team_name).length;
+    brand.classList.toggle('long-name',length>15);
+    brand.classList.toggle('very-long-name',length>27);
     $('header-team').textContent=r.team_name;
     document.title=r.team_name+' 타자대회 · Passion4Dream';
   } catch (_) { /* built-in generic title remains available */ }

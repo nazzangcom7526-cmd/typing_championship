@@ -19,7 +19,7 @@
 .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:16px 0 22px}.stats-grid .metric strong{font-size:clamp(23px,3vw,36px)}.stats-sentences{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:12px}.sentence-stat{border:1px solid var(--line);background:#111713;padding:16px;border-radius:12px;min-width:0}.stats-line{display:flex;justify-content:space-between;gap:10px}.stats-progress{margin:12px 0 8px}.sentence-stat p{margin:5px 0 0}@media(max-width:420px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stats-sentences{grid-template-columns:1fr}}
 
 /* Fully embedded, offline arena artwork. Live HTML title is editable independently. */
-.hero.embedded-arena{display:grid;place-items:center;aspect-ratio:16/9;min-height:0;position:relative;background:#06121e url('/static/arena-background.svg') center/cover no-repeat;border-color:#3e6455;box-shadow:0 16px 45px #0006;overflow:hidden;isolation:isolate}
+.hero.embedded-arena{display:grid;place-items:center;aspect-ratio:16/9;min-height:0;position:relative;background:#06121e url('/static/arena-background.jpg') center/cover no-repeat;border-color:#3e6455;box-shadow:0 16px 45px #0006;overflow:hidden;isolation:isolate}
 .arena-brand{width:94%;padding:0 3%;text-align:center;position:relative;z-index:1;transform:translateY(-1%);filter:drop-shadow(0 5px 12px #000)}
 .hero.embedded-arena h1{font-family:Arial,"Malgun Gothic",system-ui,sans-serif;font-size:clamp(22px,5.6vw,76px);font-weight:950;line-height:1.12;letter-spacing:-.055em;font-style:italic;overflow-wrap:anywhere;max-width:100%;color:#f3f8fd;text-shadow:0 3px 0 #6a7b85,0 7px 15px #000}
 .hero.embedded-arena h1 em{color:#d4fc50;white-space:nowrap;text-shadow:0 3px 0 #6b9617,0 0 28px #a5f72b50}
@@ -29,3 +29,20 @@
 .footer{flex-wrap:wrap}.made-by{flex-basis:100%;text-align:center;font-size:10px;letter-spacing:.06em;color:#8c9b90;font-weight:400;text-transform:none}
 .logo>div{min-width:0;overflow-wrap:anywhere}.logo{min-width:0}.top-actions{flex-shrink:0}
 @media(max-width:650px){.hero.embedded-arena{border-radius:13px;margin-top:16px}.arena-brand{width:98%;padding:0 2%}.arena-subtitle{letter-spacing:.10em}.logo{font-size:15px}.logo small{letter-spacing:.6px}.arena-wordmark{width:82%}}
+
+/* V0.8 cinematic artwork: embedded JPEG + independent, accessible brand text. */
+:root{--bg:#080f17;--surface:#111e29;--raised:#1a2934;--line:#30434e;--ink:#f2f7fb;--muted:#a4b7c2;--lime:#d5fb52}
+body{background:radial-gradient(ellipse at 50% 0,#14242e 0,#080f17 60%);color:var(--ink)}
+.top{background:#081019;border-bottom-color:#243c48}
+.hero.embedded-arena{border-radius:18px;border-color:#29444e;box-shadow:0 16px 42px #0007;aspect-ratio:1672/941}
+.arena-brand{width:94%;padding:0 3%;transform:translateY(-7%);filter:none}
+.hero.embedded-arena h1{font-size:clamp(24px,5.65vw,78px);line-height:1.12;letter-spacing:-.055em;font-style:italic;font-weight:950;text-shadow:0 3px 0 #54636a,0 7px 20px #000;margin:0;word-break:keep-all;overflow-wrap:anywhere}
+.hero.embedded-arena h1 em{color:#d9ff36;text-shadow:0 3px 0 #648b10,0 0 30px #8bff2355}
+.hero.embedded-arena .long-name h1{font-size:clamp(19px,4.3vw,57px)}
+.hero.embedded-arena .very-long-name h1{font-size:clamp(15px,3.1vw,42px)}
+.arena-wordmark{position:relative;width:min(78%,620px);border-top:0;margin:clamp(8px,1.8vw,23px) auto 0;padding-top:clamp(5px,1vw,12px);font-size:clamp(17px,3.6vw,48px);line-height:1.15;color:#fff;text-shadow:0 3px 12px #000}
+.arena-wordmark:before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#caff38 15%,#b4ff44 85%,transparent);box-shadow:0 0 12px #bbff44}
+.arena-subtitle{font-size:clamp(10px,1.55vw,20px);letter-spacing:.20em;color:#e8eff8;text-shadow:0 2px 10px #000;margin-top:6px}
+.auth-panel{background:#111e29;border-color:#30434e}
+.footer .made-by{color:#a6b9c4;letter-spacing:.055em}
+@media(max-width:650px){.hero.embedded-arena{border-radius:12px}.arena-brand{width:98%;padding:0 2%;transform:translateY(-4%)}.hero.embedded-arena h1{font-size:clamp(20px,5.45vw,35px)}.hero.embedded-arena .long-name h1{font-size:clamp(16px,4.3vw,28px)}.hero.embedded-arena .very-long-name h1{font-size:clamp(12px,3.4vw,23px)}.arena-subtitle{letter-spacing:.09em;margin-top:3px}.arena-wordmark{width:80%}}

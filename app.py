@@ -283,6 +283,11 @@ if __name__=='__main__':
     if sys.argv[1:] == ['--launcher-check']:
         from championship import launcher
         print('Tcl runtime:', launcher.tk.Tcl().eval('info patchlevel'))
+        artwork = (WEB / 'arena-background.jpg').read_bytes()
+        import hashlib
+        if hashlib.sha256(artwork).hexdigest() != 'dd20590610ab8adc535fa5218368ae87b5b250ca1ba3bc13e8664aec69955d6a':
+            raise RuntimeError('Bundled arena artwork missing or corrupted')
+        print('Bundled arena JPEG verified:', len(artwork), 'bytes')
     elif sys.argv[1:] == ['--gui'] or (getattr(sys,'frozen',False) and len(sys.argv)==1):
         from championship.launcher import run_launcher
         run_launcher(create_app)
