@@ -1,18 +1,18 @@
-"""V0.9 desktop server manager, modeled after the thank-you event launcher."""
+"""V1.0 desktop server manager, modeled after the thank-you event launcher."""
 import os,sys,subprocess,threading,queue,webbrowser,tkinter as tk,tempfile,time,json,urllib.request
 from tkinter import ttk,messagebox
 from pathlib import Path
 from championship.network import addresses
 
 def launch():
-    root=tk.Tk();root.title('Typing Championship | Server Manager v0.9');root.geometry('780x680');root.minsize(650,570)
+    root=tk.Tk();root.title('Typing Championship | Server Manager v1.0');root.geometry('780x680');root.minsize(650,570)
     root.configure(bg='#edf2f7')
     style=ttk.Style(root)
     style.configure('Header.TLabel',font=('Segoe UI',23,'bold'),foreground='#172b4d')
     style.configure('State.TLabel',font=('Segoe UI',11,'bold'),foreground='#175cd3')
     frame=ttk.Frame(root,padding=20);frame.pack(fill='both',expand=True)
     ttk.Label(frame,text='TYPING CHAMPIONSHIP',style='Header.TLabel').pack(anchor='w')
-    ttk.Label(frame,text='Passion4Dream  ·  Server Control V0.9').pack(anchor='w',pady=(0,12))
+    ttk.Label(frame,text='Passion4Dream  ·  Server Control V1.0').pack(anchor='w',pady=(0,12))
     status=tk.StringVar(value='STOPPED · 서버 정지')
     ttk.Label(frame,textvariable=status,style='State.TLabel').pack(anchor='w',pady=(0,8))
     config=ttk.LabelFrame(frame,text='네트워크 및 서버 설정',padding=12);config.pack(fill='x')

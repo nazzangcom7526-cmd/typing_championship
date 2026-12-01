@@ -1,26 +1,27 @@
 'use strict';
-const $=id=>document.getElementById(id),root=$('content');let poll=null,game=null,busy=false,lastState='',epoch=0,view='loading',user=null,heartbeatRunning=false;
+const $=id=>document.getElementById(id),root=$('content');let poll=null,game=null,busy=false,lastState='',epoch=0,view='loading',user=null,heartbeatRunning=false;let warmRound=null,warmCount=0,warmOpen=null;
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
 function button(text,fn,cls){const e=el('button',text,cls);e.type='button';e.addEventListener('click',()=>run(fn));return e}
 function group(cls,...items){const d=el('div',undefined,cls);d.append(...items);return d}
 function notice(s=''){$('notice').textContent=s}
 async function api(url,data){const r=await fetch(url,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Typing-Request':'1'},body:JSON.stringify(data)});let j;try{j=await r.json()}catch{throw Error('서버 응답을 확인할 수 없습니다.')}if(!r.ok)throw Error(j.error||(typeof j.detail==='string'?j.detail:'요청 처리 실패'));return j}
 async function run(fn){try{notice();await fn()}catch(e){notice(e.message||'요청 처리 실패')}}
-function show(name,...children){view=name;document.body.classList.toggle('compact',['play','result','history','statistics','waiting','full','expired','released'].includes(name));root.replaceChildren(...children);root.classList.remove('view-enter');void root.offsetWidth;root.classList.add('view-enter');$('my-records').hidden=!user||!['lobby','history','statistics','result'].includes(name)}
+function show(name,...children){view=name;document.body.classList.toggle('compact',['play','result','history','statistics','warmup','warmresult','waiting','full','expired','released'].includes(name));root.replaceChildren(...children);root.classList.remove('view-enter');void root.offsetWidth;root.classList.add('view-enter');$('my-records').hidden=!user||!['lobby','history','statistics','result'].includes(name)}
 function connection(text,online=false){const e=$('connection');e.replaceChildren(el('i'),document.createTextNode(' '+text));e.classList.toggle('online',online)}
 function stop(){clearTimeout(poll);poll=null;epoch++}
 function schedule(){clearTimeout(poll);const ticketEpoch=epoch;poll=setTimeout(async()=>{if(ticketEpoch!==epoch)return;heartbeatRunning=true;try{const s=await api('/api/heartbeat',{});if(ticketEpoch===epoch)await status(s,true)}catch{if(ticketEpoch===epoch){connection('연결 확인 중');notice('서버 연결을 확인하고 있습니다.');schedule()}}finally{heartbeatRunning=false}},6000+Math.random()*3000)}
 function center(kicker,title,desc,icon='↗',warn=false){return group('surface center',el('div',icon,'status-icon'+(warn?' warn':'')),el('p',kicker,'eyebrow'),el('h2',title),el('p',desc,'sub'))}
 let waitNumber,waitAhead;
-async function status(s,heartbeat=false){if(['full','expired','released'].includes(s.state)){stop();game=null;user=null;lastState=s.state;$('leave').hidden=true;connection(s.state==='full'?'정원 초과':'미접속');const isFull=s.state==='full';const panel=center(isFull?'CAPACITY REACHED':'SESSION ENDED',isFull?'현재 접속자가 많습니다.':'입장이 종료되었습니다.',isFull?'100명 입장 및 500명 대기 정원이 모두 찼습니다. 잠시 후 다시 접속해 주세요. 자동 재접속은 하지 않습니다.':'다시 입장하여 대회에 참여할 수 있습니다.','!',true);panel.append(group('actions',button('다시 접속',join)));show(s.state,panel);return}
+async function status(s,heartbeat=false){if(['full','expired','released'].includes(s.state)){stop();game=null;warmRound=null;user=null;lastState=s.state;$('leave').hidden=true;connection(s.state==='full'?'정원 초과':'미접속');const isFull=s.state==='full';const panel=center(isFull?'CAPACITY REACHED':'SESSION ENDED',isFull?'현재 접속자가 많습니다.':'입장이 종료되었습니다.',isFull?'100명 입장 및 500명 대기 정원이 모두 찼습니다. 잠시 후 다시 접속해 주세요. 자동 재접속은 하지 않습니다.':'다시 입장하여 대회에 참여할 수 있습니다.','!',true);panel.append(group('actions',button('다시 접속',join)));show(s.state,panel);return}
 $('leave').hidden=false;connection(s.state==='waiting'?'입장 대기':'서버 연결',true);
 if(s.state==='waiting'){user=null;if(view!=='waiting'){const panel=center('WAITING ROOM','곧 입장할 수 있습니다.','순서대로 입장 중입니다. 이 화면을 유지해 주세요. 새로고침해도 유효한 대기권은 유지됩니다.','⌛');waitNumber=el('strong','—','big-number');waitAhead=el('p','','sub');panel.append(waitNumber,el('span','현재 대기 순서','result-unit'),waitAhead,el('p','자리가 생기면 자동 입장합니다.','muted'));show('waiting',panel)}waitNumber.textContent=String(s.ahead+1).padStart(3,'0');waitAhead.textContent=`내 앞 ${s.ahead}명 · 발급번호 ${s.number}`}
 else if(s.state==='admitted'&&(!heartbeat||lastState!=='admitted')){const m=await api('/api/me');user=m.user;if(user)await lobby();else auth()}
-lastState=s.state;schedule()}
+if(heartbeat&&s.state==='admitted'&&user&&['lobby','warmup','warmresult'].includes(view)){try{const w=await api('/api/warmup/status');if(ticketEpochGuard(s)){if(view==='lobby'&&warmOpen!==w.open&&!busy)await lobby();else if(['warmup','warmresult'].includes(view)&&!w.open&&!busy){warmRound=null;await lobby();notice('관리자가 손풀기 게임을 종료했습니다.')}}}catch{}}lastState=s.state;schedule()}
+function ticketEpochGuard(s){return lastState==='admitted'&&s.state==='admitted'&&!!user;}
 async function join(){if(busy||heartbeatRunning)return;stop();busy=true;try{await status(await api('/api/join',{}))}finally{busy=false}}
 function auth(register=false,preserve={}){const form=el('form',undefined,'surface auth-panel');const tabs=group('tabs',button('로그인',()=>auth(false,{login:fields.login.value}),register?'':'active'),button('회원가입',()=>auth(true,{login:fields.login.value}),register?'active':''));const fields={};form.append(tabs);for(const [k,label,type,placeholder] of [['login','참가자 ID','text','ID를 입력하세요'],['password',register?'비밀번호 (5자 이상)':'비밀번호','password','비밀번호를 입력하세요'],...(register?[['name','이름','text','이름을 입력하세요']]:[])]){const l=el('label',label),i=el('input');i.type=type;i.placeholder=placeholder;i.autocomplete=k==='password'?(register?'new-password':'current-password'):k==='login'?'username':'name';i.required=true;i.maxLength=k==='password'?128:k==='login'?64:100;if(k==='login')i.minLength=3;if(k==='password'&&register)i.minLength=5;if(preserve[k])i.value=preserve[k];l.append(i);form.append(l);fields[k]=i}const submit=el('button',register?'회원가입 후 입장 →':'로그인하고 입장 →','primary');submit.type='submit';form.append(submit);form.addEventListener('submit',e=>{e.preventDefault();run(async()=>{if(busy)return;busy=true;submit.disabled=true;try{await api('/api/account',{register,...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]))});await lobby()}finally{busy=false;submit.disabled=false}})});const intro=group('auth-intro',el('p','PLAYER ACCESS','eyebrow'),el('h2',register?'새로운 도전자 등록':'경기장에 오신 것을 환영합니다.'),el('p','개인 계정으로 대회에 참여하세요. 모든 공식 도전 기록은 계정별로 저장됩니다.'),el('div','공정한 경쟁을 위해 복사·붙여넣기 및 자동 입력은 허용되지 않습니다.','rule'));show('auth',group('auth-grid',intro,form))}
 function heading(kicker,title,desc,action){const h=group('section-head',group('',el('p',kicker,'eyebrow'),el('h2',title),el('p',desc)));if(action)h.append(action);return h}
-async function lobby(){game=null;const [m,contests]=await Promise.all([api('/api/me'),api('/api/contests')]);user=m.user;const header=heading('SELECT YOUR CHALLENGE',`${user.name}님, 도전할 대회를 선택하세요.`,'내 기록과 익명 참여 통계를 확인할 수 있습니다.',button('내 도전 기록 ↗',history,'quiet'));const grid=group('contest-grid');for(const [i,c] of contests.entries()){const card=group('contest-card',group('contest-top',el('span','CHALLENGE '+String(i+1).padStart(2,'0'),'contest-no'),el('span','진행 중','pill')),el('h3',c.title),el('p',`${c.count}문장 · 버전 ${c.number}`,'muted'),group('actions',button('도전하기 →',()=>start(c)),button('참여 통계',()=>statistics(c.active_version,c.title),'quiet')));grid.append(card)}show('lobby',header,contests.length?grid:group('surface empty',el('p','현재 진행 중인 대회가 없습니다.'),button('대회 목록 새로고침',lobby,'quiet')))}
+async function lobby(){game=null;warmRound=null;const [m,contests,w]=await Promise.all([api('/api/me'),api('/api/contests'),api('/api/warmup/status')]);user=m.user;warmOpen=w.open;const header=heading('SELECT YOUR CHALLENGE',`${user.name}님, 도전할 대회를 선택하세요.`,'내 기록과 익명 참여 통계를 확인할 수 있습니다.',button('내 도전 기록 ↗',history,'quiet'));const grid=group('contest-grid');for(const [i,c] of contests.entries()){const card=group('contest-card',group('contest-top',el('span','CHALLENGE '+String(i+1).padStart(2,'0'),'contest-no'),el('span','진행 중','pill')),el('h3',c.title),el('p',`${c.count}문장 · 버전 ${c.number}`,'muted'),group('actions',button('도전하기 →',()=>start(c)),button('참여 통계',()=>statistics(c.active_version,c.title),'quiet')));grid.append(card)}const warmCard=group('contest-card warm-card',group('contest-top',el('span','FINGER WARM-UP','contest-no'),el('span',w.open?'OPEN':'CLOSED','pill')),el('h3','손풀기 타자게임'),el('p',w.open?`랜덤 속담 ${w.count}개 · Enter로 연속 도전 · 개인 최고 기록 갱신`:'관리자가 오픈하면 참여할 수 있습니다.','muted'),group('actions',button(w.open?'손풀기 시작 →':'현재 종료',async()=>{warmCount=0;await warmDraw()},'warm-primary')));warmCard.querySelector('button').disabled=!w.open;show('lobby',header,group('mode-section',el('h3','정식 타자대회'),contests.length?grid:group('surface empty',el('p','현재 진행 중인 대회가 없습니다.'),button('대회 목록 새로고침',lobby,'quiet'))),group('mode-section',el('h3','연습 모드'),warmCard))}
 async function start(c){if(busy)return;busy=true;try{await api('/api/abandon',{});game=await api('/api/start',{contest_id:c.id});Object.assign(game,{contest:{...c,active_version:game.version_id,count:game.count,number:game.number,title:game.title},started:performance.now(),activeElapsed:0,flagged:false,priorCorrect:0,priorTyped:0});play()}finally{busy=false}}
 // Live display is an estimate using positional matching in the same Hangul key units.
 // Official scores are computed by the server using edit distance and server elapsed time.
@@ -49,3 +50,57 @@ async function statistics(v,title='타자대회'){
  group('surface',group('metrics',metric('참여 인원',String(data.participants)+'명')[0],metric('완료 횟수',String(data.completions)+'회')[0],metric('평균 타수',avg(o.cpm,'타/분'))[0],metric('평균 정확도',avg(o.accuracy,'%'))[0])),
  group('surface',el('h2','문장별 평균'),el('p','기존 기록에 문장별 시간이 없으면 타수 평균에 포함되지 않습니다.','muted'),table(rows,[['ordinal','문장'],['sample','인정 참가자'],['speed_sample','시간 기록 인원'],['cpm','평균 타수'],['accuracy','평균 정확도']])));}
 $('my-records').addEventListener('click',()=>run(history));$('leave').addEventListener('click',()=>run(async()=>{if(busy)return;if(game&&!confirm('진행 중인 도전이 취소됩니다. 퇴장할까요?'))return;busy=true;stop();try{await api('/api/leave',{});game=null;user=null;lastState='released';$('leave').hidden=true;connection('미접속');const panel=center('SEE YOU NEXT TIME','퇴장했습니다.','참여해 주셔서 감사합니다.');panel.append(group('actions',button('다시 입장',join)));show('released',panel)}catch(e){schedule();throw e}finally{busy=false}}));api('/api/brand').then(b=>{$('team-name').textContent=b.team_name}).catch(()=>{});run(join);
+
+function warmValue(r){return r?Number(r.cpm).toFixed(1)+'타':'—'}
+function warmRecords(r){return group('metrics warm-records',metric('개인 최고',warmValue(r.personal))[0],metric('전체 최고',warmValue(r.global))[0],metric('이 속담 최고',warmValue(r.proverb))[0])}
+async function warmDraw(){
+ if(busy)return;busy=true;
+ try{const r=await api('/api/warmup/draw',{});warmRound=r;warmCount++;warmPlay(r)}
+ catch(e){warmRound=null;await lobby();throw e}
+ finally{busy=false}
+}
+async function warmExit(){if(busy)return;busy=true;try{await api('/api/warmup/abandon',{});warmRound=null;await lobby()}finally{busy=false}}
+function warmPlay(r){
+ let composing=false,startRequest=null,failed=false,started=null,flagged=false,submitting=false;
+ const target=el('div',undefined,'target warm-target'),chars=Array.from(r.text.normalize('NFC')),spans=chars.map(ch=>el('span',ch));target.append(...spans);
+ const input=el('textarea',undefined,'typing');input.rows=2;input.maxLength=250;input.spellcheck=false;input.autocomplete='off';input.setAttribute('autocorrect','off');input.setAttribute('autocapitalize','off');input.setAttribute('aria-label','속담 타자 입력');input.placeholder='첫 글자부터 시간이 측정됩니다.';
+ const [speed,speedVal]=metric('예상 타수','—'),[accuracy,accuracyVal]=metric('예상 정확도','—'),[timer,timerVal]=metric('입력 시간','0.0초');
+ function begin(){if(started!==null||warmRound!==r)return;started=performance.now();startRequest=api('/api/warmup/start',{id:r.id}).then(()=>true).catch(e=>{failed=true;notice(e.message+' · ESC로 종료 후 다시 시도하세요.');return false})}
+ function refresh(){const typed=Array.from(input.value.normalize('NFC'));spans.forEach((v,i)=>v.className=i<typed.length?(chars[i]===typed[i]?'done':'bad'):i===typed.length?'cursor':'');const sec=started===null?0:(performance.now()-started)/1000;const e=estimate(r.text,input.value);speedVal.textContent=sec>=1?String(Math.round(e.correct*60/sec)):'—';accuracyVal.textContent=e.typed?(100*e.correct/e.typed).toFixed(1)+'%':'—';timerVal.textContent=sec.toFixed(1)+'초'}
+ function tick(){if(warmRound!==r||view!=='warmup'||!input.isConnected)return;refresh();setTimeout(tick,100)}
+ function flag(e){e.preventDefault();flagged=true;notice('복사·붙여넣기 및 드래그 입력 금지 · 관리자 검토 대상')}
+ for(const ev of ['paste','drop','copy','cut','dragstart'])input.addEventListener(ev,flag);
+ for(const ev of ['copy','cut','dragstart','contextmenu'])target.addEventListener(ev,flag);
+ input.addEventListener('beforeinput',e=>{if(['insertFromPaste','insertFromDrop','insertReplacementText'].includes(e.inputType))flag(e)});
+ input.addEventListener('compositionstart',()=>{composing=true;begin()});
+ input.addEventListener('compositionend',()=>{composing=false;refresh()});
+ input.addEventListener('input',()=>{if(input.value.length)begin();refresh()});
+ input.addEventListener('keydown',e=>{
+   if(e.key!=='Enter'||e.isComposing||composing||e.keyCode===229)return;
+   e.preventDefault();if(e.repeat||submitting||busy||failed||!input.value.length)return;
+   submitting=true;busy=true;input.readOnly=true;begin();
+   run(async()=>{try{
+      if(startRequest&&!(await startRequest))return;
+      const result=await api('/api/warmup/submit',{id:r.id,text:input.value,flagged});
+      if(warmRound===r)warmResult(result,r,input.value);
+   }catch(e){notice(e.message+' · ESC로 종료할 수 있습니다.')}
+   finally{busy=false;submitting=false;if(input.isConnected){input.readOnly=false;input.focus()}}});
+ });
+ show('warmup',group('surface warm-surface',heading('FINGER WARM-UP','손풀기 타자게임',warmCount+'번째 도전 · 정확도 '+r.minimum+'% 이상 인정',button('종료 (ESC)',warmExit,'quiet')),warmRecords(r),target,input,group('metrics',speed,accuracy,timer),el('p','Enter: 기록 제출 · ESC: 게임 종료 · 문장 사이에는 시간이 측정되지 않습니다.','muted')));input.focus();tick()
+}
+function warmResult(result,r,typed){
+ const panel=group('surface warm-surface',heading('FINGER WARM-UP','도전 결과',warmCount+'번째 도전',button('종료 (ESC)',warmExit,'quiet')),warmRecords(result),group('warm-target',el('p',r.text),el('p',typed,'muted')),group('metrics',metric('이번 타수',Number(result.cpm).toFixed(1)+'타')[0],metric('정확도',Number(result.accuracy).toFixed(2)+'%')[0],metric('입력 시간',Number(result.elapsed).toFixed(2)+'초')[0]));
+ if(result.global_best)panel.append(el('div','🏆 NEW RECORD · 전체 최고 기록 갱신!','warm-best'));
+ else if(result.personal_best)panel.append(el('div','★ NEW PERSONAL BEST · 개인 최고 기록 갱신!','warm-best'));
+ else if(result.proverb_best)panel.append(el('div','★ 이 속담의 최고 기록 갱신!','warm-best'));
+ if(result.review!=='accepted')panel.append(el('p','기록은 저장되었으나 관리자 검토가 필요합니다.','muted'));
+ const prompt=group('warm-next',el('kbd','Enter ↵'),el('span','다음 랜덤 속담'));
+ panel.append(prompt,el('p','ESC : 게임 종료 및 메인 화면 이동','muted'));show('warmresult',panel);
+ // Focus is moved off the old textarea, and held Enter is ignored by the document handler.
+ panel.tabIndex=-1;panel.focus();
+}
+document.addEventListener('keydown',e=>{
+ if(!['warmup','warmresult'].includes(view)||e.isComposing||e.keyCode===229)return;
+ if(e.key==='Escape'){e.preventDefault();if(!e.repeat&&!busy)run(warmExit)}
+ else if(view==='warmresult'&&e.key==='Enter'){e.preventDefault();if(!e.repeat&&!busy)run(warmDraw)}
+});

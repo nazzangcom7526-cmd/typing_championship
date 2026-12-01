@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from openpyxl import Workbook
 from championship.storage import Store
+from championship.warmup import Warmup
 from championship.scoring import units
 
 WEB=Path(__file__).resolve().parent/'championship'/'web'
@@ -16,6 +17,7 @@ ADMIN='typing_admin'
 def create_app(role, store=None, admin_key=None):
     if role not in ('participant','admin'): raise ValueError('unknown role')
     store=store or Store(Path(os.environ.get('TEMP','/tmp'))/'typing_dev.sqlite',timing_mode='active')
+    warm=Warmup(store)
     admin_key=admin_key or secrets.token_urlsafe(24)
     app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
     app.mount('/static',StaticFiles(directory=WEB),name='static')
@@ -66,6 +68,21 @@ def create_app(role, store=None, admin_key=None):
             if len(q)>=20: raise HTTPException(429,'잠시 후 다시 시도하세요.')
             q.append(now)
     if role=='participant':
+        @app.get('/api/warmup/status')
+        def warm_status(request:Request):
+            _,uid=authorized(request);return warm.status(uid)
+        @app.post('/api/warmup/draw')
+        def warm_draw(request:Request):
+            token,uid=authorized(request);return warm.draw(token,uid)
+        @app.post('/api/warmup/start')
+        def warm_start(request:Request,data:dict):
+            token,uid=authorized(request);return warm.start(token,uid,str(data['id']))
+        @app.post('/api/warmup/submit')
+        def warm_submit(request:Request,data:dict):
+            token,uid=authorized(request);return warm.submit(token,uid,str(data['id']),str(data['text']),bool(data.get('flagged')))
+        @app.post('/api/warmup/abandon')
+        def warm_abandon(request:Request):
+            token,uid=authorized(request);return warm.abandon(token,uid)
         @app.get('/api/brand')
         def brand():
             return {'team_name':store.brand()}
@@ -135,6 +152,48 @@ def create_app(role, store=None, admin_key=None):
         def statistics(request:Request,version_id:int):
             authorized(request);return store.statistics(version_id)
     else:
+        @app.get('/api/admin/warmup')
+        def warm_admin(request:Request):
+            admin_auth(request);return warm.admin_status()
+        @app.post('/api/admin/warmup/config')
+        def warm_config(request:Request,data:dict):
+            admin_auth(request);return warm.configure(data.get('open'),float(data.get('minimum',95)))
+        @app.post('/api/admin/warmup/proverb')
+        def warm_proverb(request:Request,data:dict):
+            admin_auth(request);return warm.edit(str(data.get('action','')),int(data.get('id',0)),str(data.get('text','')))
+        @app.post('/api/admin/warmup/reset')
+        def warm_reset(request:Request,data:dict):
+            admin_auth(request)
+            if data.get('confirm')!='RESET':raise ValueError('초기화 확인이 필요합니다.')
+            return warm.reset()
+        @app.get('/api/admin/warmup/records')
+        def warm_records(request:Request,page:int=1):
+            admin_auth(request);return warm.records(page)
+        @app.post('/api/admin/warmup/review')
+        def warm_review(request:Request,data:dict):
+            admin_auth(request);return warm.review(str(data['id']),str(data['review']))
+        @app.get('/api/admin/warmup/export')
+        def warm_export(request:Request):
+            admin_auth(request)
+            from openpyxl.cell import WriteOnlyCell
+            wb=Workbook(write_only=True)
+            queries=[
+                ('손풀기 전체 기록',['시즌','ID','이름','속담','타수','정확도','입력 시간(초)','검토','완료시각'],"SELECT r.season,u.login,u.name,p.text,r.cpm,r.accuracy,r.elapsed,r.review,r.ended FROM warm_rounds r JOIN users u ON u.id=r.user_id JOIN warm_proverbs p ON p.id=r.proverb_id WHERE r.state='completed' ORDER BY r.season,r.ended"),
+                ('개인 최고 기록',['시즌','ID','이름','속담','타수','정확도','입력 시간(초)'],"WITH ranked AS (SELECT r.*,ROW_NUMBER() OVER(PARTITION BY season,user_id ORDER BY cpm DESC,accuracy DESC,elapsed,id) n FROM warm_rounds r WHERE state='completed' AND review='accepted') SELECT r.season,u.login,u.name,p.text,r.cpm,r.accuracy,r.elapsed FROM ranked r JOIN users u ON u.id=r.user_id JOIN warm_proverbs p ON p.id=r.proverb_id WHERE n=1 ORDER BY r.season,r.cpm DESC,r.accuracy DESC,r.elapsed"),
+                ('속담별 최고 기록',['시즌','속담','ID','이름','타수','정확도','입력 시간(초)'],"WITH ranked AS (SELECT r.*,ROW_NUMBER() OVER(PARTITION BY season,proverb_id ORDER BY cpm DESC,accuracy DESC,elapsed,id) n FROM warm_rounds r WHERE state='completed' AND review='accepted') SELECT r.season,p.text,u.login,u.name,r.cpm,r.accuracy,r.elapsed FROM ranked r JOIN users u ON u.id=r.user_id JOIN warm_proverbs p ON p.id=r.proverb_id WHERE n=1 ORDER BY r.season,p.id")]
+            with store.connect() as c:
+                c.execute('BEGIN')
+                for title,headers,query in queries:
+                    ws=wb.create_sheet(title);ws.append(headers)
+                    for row in c.execute(query):
+                        cells=[]
+                        for value in row:
+                            cell=WriteOnlyCell(ws,value=value)
+                            if isinstance(value,str):cell.data_type='s'
+                            cells.append(cell)
+                        ws.append(cells)
+            buf=io.BytesIO();wb.save(buf);buf.seek(0)
+            return StreamingResponse(buf,media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',headers={'Content-Disposition':'attachment; filename="warmup_results.xlsx"'})
         @app.get('/api/admin/brand')
         def admin_brand(request:Request):
             admin_auth(request);return {'team_name':store.brand()}

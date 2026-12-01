@@ -134,6 +134,8 @@ class Store:
             self._admitted(c,token,user_id)
             r=c.execute("SELECT active_version FROM contests WHERE id=? AND state='open'",(contest_id,)).fetchone()
             if not r: raise ValueError('contest not open')
+            if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='warm_rounds'").fetchone():
+                c.execute("UPDATE warm_rounds SET state='abandoned' WHERE user_id=? AND state IN ('ready','running')",(user_id,))
             v=r[0]; aid=secrets.token_urlsafe(24)
             c.execute("INSERT INTO attempts(id,user_id,version_id,started,state) VALUES(?,?,?,?,'running')",(aid,user_id,v,self.clock()))
             text=c.execute('SELECT text FROM sentences WHERE version_id=? AND ordinal=1',(v,)).fetchone()[0]

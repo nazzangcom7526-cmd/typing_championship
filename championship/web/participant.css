@@ -14,3 +14,15 @@
 .hero{display:flex;justify-content:center;align-items:center;min-height:390px;background:linear-gradient(0deg,#080d1bd9,#10182b35 65%,#080d1b52),url('/static/arena.svg') center/cover no-repeat;border-color:#435f83;box-shadow:0 20px 60px #0006}
 .hero-copy{text-align:center;width:100%;padding:38px 18px;min-width:0}.hero-copy .eyebrow{justify-content:center;color:#b6f1ff}.hero-copy .team-name{font-size:clamp(22px,4vw,44px)!important;font-weight:900;color:#e9faff!important;letter-spacing:.08em;margin:0 0 8px!important;overflow-wrap:anywhere}.hero h1{font-size:clamp(28px,7vw,78px);letter-spacing:-.035em;line-height:1.03;text-shadow:0 4px 22px #000,0 0 32px #28dfff58;overflow-wrap:anywhere}.hero h1 em{color:#b7f5ff}.hero-copy .passion{font-size:clamp(17px,2vw,25px)!important;color:#e0fb75!important;letter-spacing:.22em;font-weight:800;margin-bottom:6px!important}.auth-grid{max-width:540px;margin:auto;display:grid;grid-template-columns:1fr;gap:0}.auth-intro{text-align:center;padding:6px 12px 10px}.auth-intro .eyebrow{justify-content:center}.auth-intro .rule{margin-top:10px;padding:8px 0}.auth-panel{width:100%;max-width:540px;margin:auto}.footer{font-size:11px}.compact .hero{display:none}
 @media(max-width:600px){.hero{min-height:285px}.hero-copy{padding:28px 10px}.hero h1{font-size:clamp(25px,7.5vw,46px)}.auth-panel{padding:18px}.hero-copy .passion{letter-spacing:.12em}}
+
+/* V1.0 independent warm-up mode */
+.mode-section{margin:22px 0}.mode-section>h3{margin:0 0 10px;font-size:16px;color:var(--muted)}
+.warm-card,.warm-surface{border-color:#347a98;background:linear-gradient(145deg,#132b3c,#101c29 70%)}
+.warm-card .contest-no,.warm-card .pill,.warm-surface .eyebrow{color:#62d8ff}
+button.warm-primary{background:#62d8ff;color:#10202e}button.warm-primary:not(:disabled):hover{background:#a7edff}
+.warm-surface .warm-target{margin:20px 0;padding:24px;border-radius:14px;background:#203349;color:#e9f5ff;font-size:clamp(20px,3vw,32px);line-height:1.65;min-height:90px;overflow-wrap:anywhere}
+.warm-surface .warm-target p{margin:4px 0}.warm-records{margin:14px 0}.warm-records .metric strong{color:#62d8ff}
+.warm-best{margin:16px 0;padding:18px;border:1px solid #d5fb52;border-radius:12px;color:#d5fb52;font-weight:800;text-align:center}
+.warm-next{display:flex;gap:12px;align-items:center;justify-content:center;padding:20px;font-size:18px;font-weight:800;color:#62d8ff}
+.warm-next kbd{padding:7px 12px;border:1px solid #62d8ff;border-radius:7px;color:#eafaff}
+@media(max-width:600px){.warm-surface .warm-target{padding:14px}.warm-records .metric strong{font-size:20px}}
