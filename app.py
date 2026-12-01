@@ -256,17 +256,20 @@ def main():
     import uvicorn
     parser=argparse.ArgumentParser();parser.add_argument('--lan',action='store_true',help='approved LAN test only; HTTP is not encrypted');parser.add_argument('--data-dir');parser.add_argument('--port',type=int,default=8080);parser.add_argument('--admin-port',type=int,default=8081);parser.add_argument('--no-browser',action='store_true');parser.add_argument('--bind-ip');parser.add_argument('--stop-file');args=parser.parse_args()
     data=Path(args.data_dir or Path(os.environ.get('LOCALAPPDATA',Path.home()))/'TypingChampionship');data.mkdir(parents=True,exist_ok=True)
-    store=Store(data/'championship.sqlite3',timing_mode='active');key=secrets.token_urlsafe(18)
     host=(args.bind_ip or '0.0.0.0') if args.lan else '127.0.0.1'
-    with store.connect(True) as c:
-        c.execute("UPDATE tickets SET state='expired' WHERE state IN ('waiting','admitted')")
-        c.execute("UPDATE attempts SET state='abandoned' WHERE state='running'")
     # Bind both before starting either; failure exits rather than showing a false ready message.
     def listen(address,port):
         s=socket.socket();s.bind((address,port));s.listen(256);return s
     player_sock=listen(host,args.port)
     try:admin_sock=listen('127.0.0.1',args.admin_port)
     except BaseException:player_sock.close();raise
+    try:
+        store=Store(data/'championship.sqlite3',timing_mode='active');key=secrets.token_urlsafe(18)
+        with store.connect(True) as c:
+            c.execute("UPDATE tickets SET state='expired' WHERE state IN ('waiting','admitted')")
+            c.execute("UPDATE attempts SET state='abandoned' WHERE state='running'")
+    except BaseException:
+        player_sock.close();admin_sock.close();raise
     player=uvicorn.Server(uvicorn.Config(create_app('participant',store),log_level='warning',access_log=False))
     admin=uvicorn.Server(uvicorn.Config(create_app('admin',store,key),log_level='warning',access_log=False))
     worker=threading.Thread(target=player.run,kwargs={'sockets':[player_sock]},daemon=True);worker.start()
