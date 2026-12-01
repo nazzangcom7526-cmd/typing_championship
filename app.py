@@ -15,7 +15,7 @@ ADMIN='typing_admin'
 
 def create_app(role, store=None, admin_key=None):
     if role not in ('participant','admin'): raise ValueError('unknown role')
-    store=store or Store(Path(os.environ.get('TEMP','/tmp'))/'typing_dev.sqlite')
+    store=store or Store(Path(os.environ.get('TEMP','/tmp'))/'typing_dev.sqlite',timing_mode='active')
     admin_key=admin_key or secrets.token_urlsafe(24)
     app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
     app.mount('/static',StaticFiles(directory=WEB),name='static')
@@ -114,8 +114,12 @@ def create_app(role, store=None, admin_key=None):
             token,uid=authorized(request)
             aid,first=store.start(token,uid,int(data['contest_id']))
             with store.connect() as c:
-                info=c.execute('SELECT a.version_id,v.number,c.title,(SELECT COUNT(*) FROM sentences WHERE version_id=a.version_id) AS count FROM attempts a JOIN versions v ON v.id=a.version_id JOIN contests c ON c.id=v.contest_id WHERE a.id=?',(aid,)).fetchone()
-            return {'id':aid,'text':first,'ordinal':1,'count':info['count'],'version_id':info['version_id'],'number':info['number'],'title':info['title']}
+                info=c.execute('SELECT a.version_id,v.number,v.timing_mode,c.title,(SELECT COUNT(*) FROM sentences WHERE version_id=a.version_id) AS count FROM attempts a JOIN versions v ON v.id=a.version_id JOIN contests c ON c.id=v.contest_id WHERE a.id=?',(aid,)).fetchone()
+            return {'id':aid,'text':first,'ordinal':1,'count':info['count'],'version_id':info['version_id'],'number':info['number'],'title':info['title'],'timing_mode':info['timing_mode']}
+        @app.post('/api/sentence-start')
+        def sentence_start(request:Request,data:dict):
+            token,uid=authorized(request)
+            return store.start_sentence(token,uid,str(data['id']),int(data['ordinal']))
         @app.post('/api/submit')
         def submit(request:Request,data:dict):
             token,uid=authorized(request)
@@ -126,7 +130,7 @@ def create_app(role, store=None, admin_key=None):
         @app.get('/api/history')
         def history(request:Request):
             _,uid=authorized(request)
-            with store.connect() as c:return [dict(r) for r in c.execute("SELECT c.title,v.number,a.cpm,a.accuracy,a.elapsed,a.review,a.ended FROM attempts a JOIN versions v ON v.id=a.version_id JOIN contests c ON c.id=v.contest_id WHERE a.user_id=? AND a.state='completed' ORDER BY a.ended DESC LIMIT 200",(uid,))]
+            with store.connect() as c:return [dict(r) for r in c.execute("SELECT c.title,v.number,v.timing_mode,a.cpm,a.accuracy,a.elapsed,a.review,a.ended FROM attempts a JOIN versions v ON v.id=a.version_id JOIN contests c ON c.id=v.contest_id WHERE a.user_id=? AND a.state='completed' ORDER BY a.ended DESC LIMIT 200",(uid,))]
         @app.get('/api/statistics/{version_id}')
         def statistics(request:Request,version_id:int):
             authorized(request);return store.statistics(version_id)
@@ -203,7 +207,7 @@ def create_app(role, store=None, admin_key=None):
         def versions(request:Request,cid:int):
             admin_auth(request)
             with store.connect() as c:
-                return [dict(r) for r in c.execute('SELECT id,number,min_accuracy,(SELECT COUNT(*) FROM sentences WHERE version_id=v.id) AS sentence_count FROM versions v WHERE contest_id=? ORDER BY number DESC',(cid,))]
+                return [dict(r) for r in c.execute('SELECT id,number,min_accuracy,timing_mode,(SELECT COUNT(*) FROM sentences WHERE version_id=v.id) AS sentence_count FROM versions v WHERE contest_id=? ORDER BY number DESC',(cid,))]
         @app.get('/api/admin/ranking/{vid}')
         def admin_ranking(request:Request,vid:int):
             admin_auth(request);return store.leaderboard(vid)
@@ -229,7 +233,8 @@ def create_app(role, store=None, admin_key=None):
         def export(request:Request):
             admin_auth(request)
             wb=Workbook(write_only=True)
-            queries=[('회원',['ID','이름','가입시각'], 'SELECT login,name,created FROM users ORDER BY id'),('전체 기록',['기록ID','ID','이름','대회','버전','타수','정확도','시간(초)','검토','완료시각'],"SELECT a.id,u.login,u.name,c.title,v.number,a.cpm,a.accuracy,a.elapsed,a.review,a.ended FROM attempts a JOIN users u ON u.id=a.user_id JOIN versions v ON v.id=a.version_id JOIN contests c ON c.id=v.contest_id WHERE a.state='completed' ORDER BY a.ended"),('최고 기록',['대회','버전','ID','이름','타수','정확도','시간(초)'],"WITH best AS (SELECT a.*,ROW_NUMBER() OVER(PARTITION BY a.version_id,a.user_id ORDER BY cpm DESC,accuracy DESC,elapsed,ended,id) n FROM attempts a WHERE state='completed' AND review='accepted') SELECT c.title,v.number,u.login,u.name,b.cpm,b.accuracy,b.elapsed FROM best b JOIN users u ON u.id=b.user_id JOIN versions v ON v.id=b.version_id JOIN contests c ON c.id=v.contest_id WHERE n=1 ORDER BY c.id,v.number,b.cpm DESC,b.accuracy DESC,b.elapsed")]
+            queries=[('회원',['ID','이름','가입시각'], 'SELECT login,name,created FROM users ORDER BY id'),('전체 기록',['기록ID','ID','이름','대회','버전','측정 방식','타수','정확도','시간(초)','검토','완료시각'],"SELECT a.id,u.login,u.name,c.title,v.number,v.timing_mode,a.cpm,a.accuracy,a.elapsed,a.review,a.ended FROM attempts a JOIN users u ON u.id=a.user_id JOIN versions v ON v.id=a.version_id JOIN contests c ON c.id=v.contest_id WHERE a.state='completed' ORDER BY a.ended"),('최고 기록',['대회','버전','측정 방식','ID','이름','타수','정확도','시간(초)'],"WITH best AS (SELECT a.*,ROW_NUMBER() OVER(PARTITION BY a.version_id,a.user_id ORDER BY cpm DESC,accuracy DESC,elapsed,ended,id) n FROM attempts a WHERE state='completed' AND review='accepted') SELECT c.title,v.number,v.timing_mode,u.login,u.name,b.cpm,b.accuracy,b.elapsed FROM best b JOIN users u ON u.id=b.user_id JOIN versions v ON v.id=b.version_id JOIN contests c ON c.id=v.contest_id WHERE n=1 ORDER BY c.id,v.number,b.cpm DESC,b.accuracy DESC,b.elapsed")]
+            queries.append(('문장별 기록',['기록ID','ID','이름','대회','버전','측정 방식','문장 번호','유효 타수','정확도(%)','시간(초)','타수/분','검토'],"SELECT a.id,u.login,u.name,c.title,v.number,v.timing_mode,b.ordinal,b.correct,100.0*(1.0-b.errors*1.0/MAX(1,b.denominator)),t.elapsed,60.0*b.correct/t.elapsed,a.review FROM answers b JOIN attempts a ON a.id=b.attempt_id JOIN users u ON u.id=a.user_id JOIN versions v ON v.id=a.version_id JOIN contests c ON c.id=v.contest_id LEFT JOIN answer_times t ON t.attempt_id=b.attempt_id AND t.ordinal=b.ordinal WHERE a.state='completed' ORDER BY a.ended,b.ordinal"))
             # Treat all strings as literals, never spreadsheet formulas.
             from openpyxl.cell import WriteOnlyCell
             with store.connect() as c:
@@ -249,10 +254,10 @@ def create_app(role, store=None, admin_key=None):
 
 def main():
     import uvicorn
-    parser=argparse.ArgumentParser();parser.add_argument('--lan',action='store_true',help='approved LAN test only; HTTP is not encrypted');parser.add_argument('--data-dir');parser.add_argument('--port',type=int,default=8080);parser.add_argument('--admin-port',type=int,default=8081);parser.add_argument('--no-browser',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--lan',action='store_true',help='approved LAN test only; HTTP is not encrypted');parser.add_argument('--data-dir');parser.add_argument('--port',type=int,default=8080);parser.add_argument('--admin-port',type=int,default=8081);parser.add_argument('--no-browser',action='store_true');parser.add_argument('--bind-ip');parser.add_argument('--stop-file');args=parser.parse_args()
     data=Path(args.data_dir or Path(os.environ.get('LOCALAPPDATA',Path.home()))/'TypingChampionship');data.mkdir(parents=True,exist_ok=True)
-    store=Store(data/'championship.sqlite3');key=secrets.token_urlsafe(18)
-    host='0.0.0.0' if args.lan else '127.0.0.1'
+    store=Store(data/'championship.sqlite3',timing_mode='active');key=secrets.token_urlsafe(18)
+    host=(args.bind_ip or '0.0.0.0') if args.lan else '127.0.0.1'
     with store.connect(True) as c:
         c.execute("UPDATE tickets SET state='expired' WHERE state IN ('waiting','admitted')")
         c.execute("UPDATE attempts SET state='abandoned' WHERE state='running'")
@@ -265,10 +270,18 @@ def main():
     player=uvicorn.Server(uvicorn.Config(create_app('participant',store),log_level='warning',access_log=False))
     admin=uvicorn.Server(uvicorn.Config(create_app('admin',store,key),log_level='warning',access_log=False))
     worker=threading.Thread(target=player.run,kwargs={'sockets':[player_sock]},daemon=True);worker.start()
-    addresses={'127.0.0.1'}
+    if args.stop_file:
+        def monitor_stop():
+            while not admin.should_exit:
+                if Path(args.stop_file).exists():
+                    admin.should_exit=True;player.should_exit=True;return
+                time.sleep(.2)
+        threading.Thread(target=monitor_stop,daemon=True).start()
+    addresses={'127.0.0.1'} if host=='127.0.0.1' else {host}
     if args.lan:
-        try:addresses.update(socket.gethostbyname_ex(socket.gethostname())[2])
-        except OSError:pass
+        if host=='0.0.0.0':
+            from championship.network import addresses as detect_addresses
+            addresses=set(detect_addresses()) or {'127.0.0.1'}
         print('WARNING: HTTP LAN test only. Use approved TLS/network before real accounts.')
     print('Participant:',', '.join(f'http://{a}:{args.port}' for a in sorted(addresses)),flush=True)
     url=f'http://127.0.0.1:{args.admin_port}';print('Admin:',url,'\nAdmin code:',key,'\nData:',data,flush=True)

@@ -16,6 +16,7 @@ CREATE INDEX IF NOT EXISTS ticket_state ON tickets(state,seq);
 CREATE UNIQUE INDEX IF NOT EXISTS one_ticket_per_user ON tickets(user_id) WHERE state IN ('waiting','admitted');
 CREATE TABLE IF NOT EXISTS app_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS answer_times(attempt_id TEXT NOT NULL REFERENCES attempts(id),ordinal INTEGER NOT NULL,submitted_at REAL NOT NULL,elapsed REAL NOT NULL,PRIMARY KEY(attempt_id,ordinal));
+CREATE TABLE IF NOT EXISTS sentence_starts(attempt_id TEXT NOT NULL REFERENCES attempts(id),ordinal INTEGER NOT NULL,started REAL NOT NULL,PRIMARY KEY(attempt_id,ordinal));
 CREATE INDEX IF NOT EXISTS attempts_rank ON attempts(version_id,state,review,user_id,cpm);
 '''
 
@@ -29,12 +30,26 @@ def verify_password(password, stored):
     return hmac.compare_digest(actual,expected)
 
 class Store:
-    def __init__(self,path,capacity=100,clock=time.time,waiting_capacity=500):
+    def __init__(self,path,capacity=100,clock=time.time,waiting_capacity=500,timing_mode='legacy'):
         if not 1<=capacity<=100: raise ValueError('capacity must be 1–100')
         if not 0<=waiting_capacity<=500: raise ValueError("waiting capacity must be 0–500")
         self.path=str(path); self.capacity=capacity; self.clock=clock; self.waiting_capacity=waiting_capacity
+        if timing_mode not in ('legacy','active'):raise ValueError('invalid timing mode')
+        self.timing_mode=timing_mode
         with self.connect() as c:
             c.execute('PRAGMA journal_mode=WAL'); c.executescript(SCHEMA)
+        with self.connect(True) as c:
+            if 'timing_mode' not in [r[1] for r in c.execute('PRAGMA table_info(versions)')]:
+                c.execute("ALTER TABLE versions ADD COLUMN timing_mode TEXT NOT NULL DEFAULT 'legacy'")
+            if timing_mode=='active':
+                # Clone each previously current legacy version, including closed contests.
+                # Existing attempts and rankings stay attached to their original version.
+                for old in c.execute("SELECT c.id,c.active_version,v.min_accuracy FROM contests c JOIN versions v ON v.id=c.active_version WHERE v.timing_mode='legacy'").fetchall():
+                    cid,vid,minimum=old
+                    num=c.execute('SELECT COALESCE(MAX(number),0)+1 FROM versions WHERE contest_id=?',(cid,)).fetchone()[0]
+                    new=c.execute("INSERT INTO versions(contest_id,number,min_accuracy,timing_mode) VALUES(?,?,?,'active')",(cid,num,minimum)).lastrowid
+                    c.execute('INSERT INTO sentences SELECT ?,ordinal,text FROM sentences WHERE version_id=?',(new,vid))
+                    c.execute('UPDATE contests SET active_version=? WHERE id=?',(new,cid))
     @contextmanager
     def connect(self,write=False):
         c=sqlite3.connect(self.path,timeout=15,isolation_level=None)
@@ -50,7 +65,7 @@ class Store:
         finally: c.close()
     def register(self,login,name,password):
         login=login.strip().casefold(); name=name.strip()
-        if not 3<=len(login)<=64 or not 1<=len(name)<=100 or not 10<=len(password)<=128: raise ValueError('invalid account fields')
+        if not 3<=len(login)<=64 or not 1<=len(name)<=100 or not 5<=len(password)<=128: raise ValueError('invalid account fields')
         hashed=password_hash(password)
         with self.connect(True) as c:
             return c.execute('INSERT INTO users(login,name,password_hash,created) VALUES(?,?,?,?)',(login,name,hashed,self.clock())).lastrowid
@@ -65,7 +80,7 @@ class Store:
             if contest_id is None: contest_id=c.execute('INSERT INTO contests(title) VALUES(?)',(title,)).lastrowid
             elif not c.execute('SELECT 1 FROM contests WHERE id=?',(contest_id,)).fetchone(): raise ValueError('unknown contest')
             num=c.execute('SELECT COALESCE(MAX(number),0)+1 FROM versions WHERE contest_id=?',(contest_id,)).fetchone()[0]
-            v=c.execute('INSERT INTO versions(contest_id,number,min_accuracy) VALUES(?,?,?)',(contest_id,num,min_accuracy)).lastrowid
+            v=c.execute('INSERT INTO versions(contest_id,number,min_accuracy,timing_mode) VALUES(?,?,?,?)',(contest_id,num,min_accuracy,self.timing_mode)).lastrowid
             c.executemany('INSERT INTO sentences VALUES(?,?,?)',((v,i,s) for i,s in enumerate(sentences,1)))
             c.execute("UPDATE contests SET title=?,active_version=?,state='open' WHERE id=?",(title,v,contest_id))
             return contest_id,v
@@ -123,15 +138,24 @@ class Store:
             c.execute("INSERT INTO attempts(id,user_id,version_id,started,state) VALUES(?,?,?,?,'running')",(aid,user_id,v,self.clock()))
             text=c.execute('SELECT text FROM sentences WHERE version_id=? AND ordinal=1',(v,)).fetchone()[0]
             return aid,text
+    def start_sentence(self,token,user_id,aid,ordinal):
+        with self.connect(True) as c:
+            self._admitted(c,token,user_id)
+            a=c.execute("SELECT a.*,v.timing_mode FROM attempts a JOIN versions v ON v.id=a.version_id WHERE a.id=? AND a.user_id=? AND a.state='running'",(aid,user_id)).fetchone()
+            if not a or a['timing_mode']!='active' or ordinal!=c.execute('SELECT COUNT(*)+1 FROM answers WHERE attempt_id=?',(aid,)).fetchone()[0]:raise ValueError('invalid sentence start')
+            now=self.clock()
+            if now-a['started']>7200:raise ValueError('attempt expired')
+            c.execute('INSERT OR IGNORE INTO sentence_starts VALUES(?,?,?)',(aid,ordinal,now))
+            return {'ok':True}
     def submit(self,token,user_id,aid,ordinal,submitted,flagged=False):
-        if len(submitted)>2100 or '\n' in submitted or '\r' in submitted: raise ValueError('invalid input')
+        now=self.clock()
+        if not submitted or len(submitted)>2100 or '\n' in submitted or '\r' in submitted: raise ValueError('invalid input')
         # Expensive scoring outside write lock; revalidate all state before commit.
         with self.connect() as c:
             a=c.execute("SELECT * FROM attempts WHERE id=? AND user_id=? AND state='running'",(aid,user_id)).fetchone()
             if not a: raise ValueError('invalid attempt')
             s=c.execute('SELECT text FROM sentences WHERE version_id=? AND ordinal=?',(a['version_id'],ordinal)).fetchone()
             if not s: raise ValueError('invalid ordinal')
-        now=self.clock()
         if len(units(s[0]))*len(units(submitted))>4_000_000 and units(s[0])!=units(submitted):
             raise ValueError('prototype scoring work limit; split long sentences')
         score=compare(s[0],submitted)
@@ -141,13 +165,22 @@ class Store:
             if not a or ordinal!=c.execute('SELECT COUNT(*)+1 FROM answers WHERE attempt_id=?',(aid,)).fetchone()[0]: raise ValueError('out of order or duplicate')
             elapsed=now-a['started']
             if elapsed<=0 or elapsed>7200: raise ValueError('invalid elapsed time')
+            mode=c.execute('SELECT timing_mode FROM versions WHERE id=?',(a['version_id'],)).fetchone()[0]
+            if mode=='active':
+                begun=c.execute('SELECT started FROM sentence_starts WHERE attempt_id=? AND ordinal=?',(aid,ordinal)).fetchone()
+                if not begun or now<=begun[0]:raise ValueError('sentence must start before submission')
+                duration=now-begun[0]
+            else:
+                prev=c.execute('SELECT submitted_at FROM answer_times WHERE attempt_id=? AND ordinal=?',(aid,ordinal-1)).fetchone()
+                duration=max(0.001,now-(prev[0] if prev else a['started']))
             c.execute('INSERT INTO answers VALUES(?,?,?,?,?,?)',(aid,ordinal,submitted,*score))
-            prev=c.execute('SELECT submitted_at FROM answer_times WHERE attempt_id=? AND ordinal=?',(aid,ordinal-1)).fetchone()
-            previous_time=prev[0] if prev else a['started']
-            c.execute('INSERT INTO answer_times VALUES(?,?,?,?)',(aid,ordinal,now,max(0.001,now-previous_time)))
+            c.execute('INSERT INTO answer_times VALUES(?,?,?,?)',(aid,ordinal,now,duration))
+            if mode=='active':
+                elapsed=c.execute('SELECT SUM(elapsed) FROM answer_times WHERE attempt_id=?',(aid,)).fetchone()[0]
+            detail=dict(ordinal=ordinal,elapsed=duration,cpm=60*score[0]/duration,accuracy=100*(1-score[1]/max(1,score[2])))
             if flagged: c.execute("UPDATE attempts SET review='flagged' WHERE id=?",(aid,))
             nxt=c.execute('SELECT text FROM sentences WHERE version_id=? AND ordinal=?',(a['version_id'],ordinal+1)).fetchone()
-            if nxt: return {'next':nxt[0],'ordinal':ordinal+1}
+            if nxt: return {'next':nxt[0],'ordinal':ordinal+1,'sentence':detail,'elapsed':elapsed}
             rows=c.execute('SELECT correct,errors,denominator FROM answers WHERE attempt_id=?',(aid,)).fetchall()
             result=aggregate(rows,elapsed)
             minimum=c.execute('SELECT min_accuracy FROM versions WHERE id=?',(a['version_id'],)).fetchone()[0]
@@ -156,7 +189,8 @@ class Store:
             previous=c.execute("SELECT cpm,accuracy,elapsed FROM attempts WHERE user_id=? AND version_id=? AND state='completed' AND review='accepted' AND id<>? ORDER BY cpm DESC,accuracy DESC,elapsed LIMIT 1",(user_id,a['version_id'],aid)).fetchone()
             # Only accepted results can establish an official personal best.
             best=review=='accepted' and (previous is None or (result['cpm'],result['accuracy'],-elapsed)>(previous['cpm'],previous['accuracy'],-previous['elapsed']))
-            return dict(result,review=review,elapsed=elapsed,personal_best=best,first_record=best and previous is None)
+            details=[dict(r) for r in c.execute("SELECT b.ordinal,t.elapsed,60.0*b.correct/t.elapsed cpm,100.0*(1.0-b.errors*1.0/MAX(1,b.denominator)) accuracy FROM answers b JOIN answer_times t ON t.attempt_id=b.attempt_id AND t.ordinal=b.ordinal WHERE b.attempt_id=? ORDER BY b.ordinal",(aid,))]
+            return dict(result,review=review,elapsed=elapsed,personal_best=best,first_record=best and previous is None,sentences=details,timing_mode=mode)
     def abandon(self,token,user_id):
         with self.connect(True) as c:
             self._admitted(c,token,user_id)

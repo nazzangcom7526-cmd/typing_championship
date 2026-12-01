@@ -45,7 +45,7 @@ def test_end_to_end(apps):
     assert all(row['cpm'] is None and row['accuracy'] is None for row in stats['sentences'])
     assert a.get('/api/admin/summary').json()['attempts']==1
     response=a.get('/api/admin/export');assert response.status_code==200
-    wb=load_workbook(io.BytesIO(response.content));assert wb.sheetnames==['회원','전체 기록','최고 기록'];assert wb['회원']['B2'].data_type=='s'
+    wb=load_workbook(io.BytesIO(response.content));assert wb.sheetnames==['회원','전체 기록','최고 기록','문장별 기록'];assert wb['회원']['B2'].data_type=='s'
     assert wb['전체 기록'].max_row==2
     post(p,'/api/leave',{});assert p.get('/api/history').status_code==403
 
@@ -130,3 +130,45 @@ def test_restored_brand_and_statistics(apps):
     assert result['sentences'][0]['accuracy']==100
     assert 'Synthetic' not in str(result) and 'user_id' not in str(result)
     assert len(a.get('/api/admin/ranking/'+str(vid)).json())==5
+
+def test_v09_active_timing_and_migration(tmp_path):
+    class Clock:
+        t=1000
+        def __call__(self):return self.t
+    clock=Clock()
+    path=tmp_path/'migration.sqlite'
+    old=Store(path,clock=clock)
+    uid=old.register('test01','Tester','12345')
+    assert old.authenticate('test01','12345')==uid
+    with pytest.raises(ValueError):old.register('test02','Tester','1234')
+    cid,legacy=old.publish('Test',['abc','abcdef'])
+    token,_=old.join();old.bind(token,uid)
+    aid,_=old.start(token,uid,cid)
+    clock.t+=5;old.submit(token,uid,aid,1,'abc')
+    clock.t+=5;old.submit(token,uid,aid,2,'abcdef')
+    old.release(token)
+    s=Store(path,clock=clock,timing_mode='active')
+    with s.connect() as db:
+        vid=db.execute('SELECT active_version FROM contests WHERE id=?',(cid,)).fetchone()[0]
+    assert vid!=legacy and len(s.leaderboard(legacy))==1 and not s.leaderboard(vid)
+    assert Store(path,clock=clock,timing_mode='active').timing_mode=='active'
+    with s.connect() as db:assert db.execute('SELECT active_version FROM contests WHERE id=?',(cid,)).fetchone()[0]==vid
+    p=TestClient(create_app('participant',s))
+    def post(url,data):
+        r=p.post(url,json=data,headers=H);assert r.status_code==200,r.text;return r.json()
+    post('/api/join',{});post('/api/account',{'login':'test01','password':'12345'})
+    game=post('/api/start',{'contest_id':cid})
+    assert game['timing_mode']=='active'
+    clock.t+=7
+    assert p.post('/api/submit',headers=H,json={'id':game['id'],'ordinal':1,'text':'abc'}).status_code==400
+    payload={'id':game['id'],'ordinal':1}
+    post('/api/sentence-start',payload);clock.t+=2;post('/api/sentence-start',payload);clock.t+=3
+    partial=post('/api/submit',dict(payload,text='abc'))
+    assert partial['sentence']['elapsed']==5
+    clock.t+=20
+    payload['ordinal']=2
+    post('/api/sentence-start',payload);clock.t+=10
+    result=post('/api/submit',dict(payload,text='abcdef'))
+    assert result['elapsed']==15 and result['cpm']==36 and result['accuracy']==100
+    assert [r['elapsed'] for r in result['sentences']]==[5,10]
+    assert len(s.leaderboard(legacy))==len(s.leaderboard(vid))==1
