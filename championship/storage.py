@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS answers(attempt_id TEXT NOT NULL REFERENCES attempts(
 CREATE TABLE IF NOT EXISTS tickets(seq INTEGER PRIMARY KEY AUTOINCREMENT, token_hash TEXT NOT NULL UNIQUE, user_id INTEGER REFERENCES users(id), state TEXT NOT NULL, heartbeat REAL NOT NULL);
 CREATE INDEX IF NOT EXISTS ticket_state ON tickets(state,seq);
 CREATE UNIQUE INDEX IF NOT EXISTS one_ticket_per_user ON tickets(user_id) WHERE state IN ('waiting','admitted');
+CREATE TABLE IF NOT EXISTS app_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS answer_times(attempt_id TEXT NOT NULL REFERENCES attempts(id),ordinal INTEGER NOT NULL,submitted_at REAL NOT NULL,elapsed REAL NOT NULL,PRIMARY KEY(attempt_id,ordinal));
 CREATE INDEX IF NOT EXISTS attempts_rank ON attempts(version_id,state,review,user_id,cpm);
 '''
 
@@ -140,6 +142,9 @@ class Store:
             elapsed=now-a['started']
             if elapsed<=0 or elapsed>7200: raise ValueError('invalid elapsed time')
             c.execute('INSERT INTO answers VALUES(?,?,?,?,?,?)',(aid,ordinal,submitted,*score))
+            prev=c.execute('SELECT submitted_at FROM answer_times WHERE attempt_id=? AND ordinal=?',(aid,ordinal-1)).fetchone()
+            previous_time=prev[0] if prev else a['started']
+            c.execute('INSERT INTO answer_times VALUES(?,?,?,?)',(aid,ordinal,now,max(0.001,now-previous_time)))
             if flagged: c.execute("UPDATE attempts SET review='flagged' WHERE id=?",(aid,))
             nxt=c.execute('SELECT text FROM sentences WHERE version_id=? AND ordinal=?',(a['version_id'],ordinal+1)).fetchone()
             if nxt: return {'next':nxt[0],'ordinal':ordinal+1}
@@ -159,3 +164,44 @@ class Store:
     def leaderboard(self,version_id):
         with self.connect() as c:
             return [dict(r) for r in c.execute('''WITH ranked AS (SELECT a.*,u.name,ROW_NUMBER() OVER(PARTITION BY a.user_id ORDER BY cpm DESC,accuracy DESC,elapsed,ended,a.id) AS rn FROM attempts a JOIN users u ON a.user_id=u.id WHERE version_id=? AND state='completed' AND review='accepted') SELECT name,user_id,cpm,accuracy,elapsed,ended FROM ranked WHERE rn=1 ORDER BY cpm DESC,accuracy DESC,elapsed,ended,user_id''',(version_id,))]
+
+    def brand(self):
+        with self.connect() as c:
+            row=c.execute("SELECT value FROM app_settings WHERE key='team_name'").fetchone()
+            return row[0] if row else 'TYPE / ARENA'
+    def set_brand(self,name):
+        name=name.strip()
+        if not 1<=len(name)<=80: raise ValueError('팀명은 1~80자로 입력하세요.')
+        with self.connect(True) as c:
+            c.execute("INSERT INTO app_settings(key,value) VALUES('team_name',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(name,))
+        return name
+    def statistics(self,vid):
+        # Anonymous, version-scoped aggregates; completed counts, accepted averages, equal weight per person.
+        with self.connect() as c:
+            c.execute('BEGIN')
+            if not c.execute('SELECT id FROM versions WHERE id=?',(vid,)).fetchone(): raise ValueError('대회 버전을 찾을 수 없습니다.')
+            counts=dict(c.execute("SELECT COUNT(DISTINCT user_id) participants,COUNT(*) completions FROM attempts WHERE version_id=? AND state='completed'",(vid,)).fetchone())
+            overall=dict(c.execute("""WITH per_user AS (
+                SELECT user_id,AVG(cpm) cpm,AVG(accuracy) accuracy FROM attempts
+                WHERE version_id=? AND state='completed' AND review='accepted' GROUP BY user_id)
+                SELECT COUNT(*) sample,AVG(cpm) cpm,AVG(accuracy) accuracy FROM per_user""",(vid,)).fetchone())
+            if overall['sample']<5: overall.update(cpm=None,accuracy=None)
+            rows=c.execute("""WITH per_user AS (
+                SELECT b.ordinal,a.user_id,
+                  AVG(100.0*MAX(0,b.denominator-b.errors)/MAX(1,b.denominator)) accuracy,
+                  AVG(CASE WHEN t.elapsed>0 THEN 60.0*b.correct/t.elapsed END) cpm
+                FROM answers b JOIN attempts a ON a.id=b.attempt_id
+                LEFT JOIN answer_times t ON t.attempt_id=b.attempt_id AND t.ordinal=b.ordinal
+                WHERE a.version_id=? AND a.state='completed' AND a.review='accepted'
+                GROUP BY b.ordinal,a.user_id)
+                SELECT s.ordinal,COUNT(p.user_id) sample,COUNT(p.cpm) speed_sample,
+                  AVG(p.accuracy) accuracy,AVG(p.cpm) cpm
+                FROM sentences s LEFT JOIN per_user p ON p.ordinal=s.ordinal
+                WHERE s.version_id=? GROUP BY s.ordinal ORDER BY s.ordinal""",(vid,vid)).fetchall()
+            sentences=[]
+            for row in rows:
+                d=dict(row)
+                if d['sample']<5: d['accuracy']=None
+                if d['speed_sample']<5: d['cpm']=None
+                sentences.append(d)
+            return dict(counts,overall=overall,sentences=sentences)

@@ -39,3 +39,13 @@ Windows 단일 EXE를 운영자 PC에 복사해 실행하면 로컬 웹 서버�
 - 가입자 수 제한 없음. 전체 대회 합산 활성 100명, 대기 최대 500명. 정원 충원 시 추가 대기권을 발급하지 않고 수동 재접속 안내. 관리자 제외. 테스트용 설정 범위 활성 1~100, 대기 0~500. 관리 화면에서 동적 설정은 아직 미구현.
 - 이 환경에서 Flask/Waitress 설치 불가로 FastAPI/Uvicorn을 채택했다. Windows 단일 EXE 목표는 유지한다.
 - v0.2는 개발용이며 실제 운영 전 보안, TLS, 사내망 승인, GUI 런처, 백업 및 부하 시험이 필요하다. 상세 현황 STATUS.md 참조.
+
+
+## v0.8R — 2026-12-01 reconstructed from v0.5
+- Restores the requested 11/30 features; not a byte-identical recovery of the missing v0.8 archive.
+- Windows EXE starts a Tk launcher when double-clicked; start/stop, participant URL copy and admin launch. LAN opt-in, local admin only. Existing CLI remains available.
+- Participant rank endpoint removed; admin rank and Excel preserved. Participant sees own records plus version-scoped aggregate counts; averages require at least five distinct accepted participants. Sentence speed is available only for newly timed records. Equal-weight per-user averages. No names or IDs returned.
+- Editable team title persisted locally; generic default to avoid publishing organization details. Set desired team locally in admin. Offline text-free recreated SVG arena and separate HTML headings, Passion4Dream, Made by Famous, centered login/register.
+- Existing SQLite records retained via additive tables for settings and sentence timings. 100 active / 500 waiting unchanged.
+- Tests updated for privacy and aggregate threshold; Windows build workflow must run before downloadable EXE is verified. Actual Windows GUI and LAN load tests still required. HTTP is unencrypted; use only approved synthetic test environment. Launcher stops child process; confirm no games in progress before stopping.
+- Build: Actions > Build Windows prototype > Run workflow (main), then download Typing_Championship_Windows_Prototype artifact after successful test/build.

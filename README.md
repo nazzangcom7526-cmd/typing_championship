@@ -36,3 +36,13 @@ Responsive TYPE / ARENA participant UI, built with local HTML/CSS/JS. Live value
 
 ### v0.5 참가자 화면
 TYPE / ARENA 디자인 유지, 명예의 전당 상위 3위 시상대, 공식 개인 최고 기록 경신 표시, 타자 입력 가독성과 장문 자동 스크롤 개선. 관리자 화면 및 100명 입장/500명 대기 정책 유지.
+
+
+## v0.8R — 2026-12-01 reconstructed from v0.5
+- Restores the requested 11/30 features; not a byte-identical recovery of the missing v0.8 archive.
+- Windows EXE starts a Tk launcher when double-clicked; start/stop, participant URL copy and admin launch. LAN opt-in, local admin only. Existing CLI remains available.
+- Participant rank endpoint removed; admin rank and Excel preserved. Participant sees own records plus version-scoped aggregate counts; averages require at least five distinct accepted participants. Sentence speed is available only for newly timed records. Equal-weight per-user averages. No names or IDs returned.
+- Editable team title persisted locally; generic default to avoid publishing organization details. Set desired team locally in admin. Offline text-free recreated SVG arena and separate HTML headings, Passion4Dream, Made by Famous, centered login/register.
+- Existing SQLite records retained via additive tables for settings and sentence timings. 100 active / 500 waiting unchanged.
+- Tests updated for privacy and aggregate threshold; Windows build workflow must run before downloadable EXE is verified. Actual Windows GUI and LAN load tests still required. HTTP is unencrypted; use only approved synthetic test environment. Launcher stops child process; confirm no games in progress before stopping.
+- Build: Actions > Build Windows prototype > Run workflow (main), then download Typing_Championship_Windows_Prototype artifact after successful test/build.

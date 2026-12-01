@@ -38,7 +38,11 @@ def test_end_to_end(apps):
         result=post(p,'/api/submit',{'id':game['id'],'ordinal':i,'text':t})
     assert result['accuracy']==100 and result['review']=='accepted'
     assert len(p.get('/api/history').json())==1
-    assert len(p.get('/api/rank/'+str(c['version'])).json())==1
+    assert p.get('/api/rank/'+str(c['version'])).status_code==404
+    stats=p.get('/api/statistics/'+str(c['version'])).json()
+    assert stats['participants']==1 and stats['completions']==1
+    assert stats['overall']['cpm'] is None and stats['overall']['accuracy'] is None
+    assert all(row['cpm'] is None and row['accuracy'] is None for row in stats['sentences'])
     assert a.get('/api/admin/summary').json()['attempts']==1
     response=a.get('/api/admin/export');assert response.status_code==200
     wb=load_workbook(io.BytesIO(response.content));assert wb.sheetnames==['회원','전체 기록','최고 기록'];assert wb['회원']['B2'].data_type=='s'
@@ -99,3 +103,30 @@ def test_admin_member_pagination(apps):
     p1=a.get('/api/admin/members?page=1').json();p3=a.get('/api/admin/members?page=3').json()
     assert p1['total']==120 and len(p1['rows'])==50 and len(p3['rows'])==20
     assert not {r['id'] for r in p1['rows']} & {r['id'] for r in p3['rows']}
+
+def test_restored_brand_and_statistics(apps):
+    s,p,a=apps
+    assert p.get('/api/brand').json()['team_name']=='TYPE / ARENA'
+    assert p.post('/api/admin/brand',headers=H,json={'team_name':'test'}).status_code==404
+    assert a.post('/api/admin/brand',headers=H,json={'team_name':'test'}).status_code==403
+    assert a.post('/api/admin/login',headers=H,json={'key':KEY}).status_code==200
+    assert a.post('/api/admin/brand',headers=H,json={'team_name':'TEST TEAM'}).json()['team_name']=='TEST TEAM'
+    assert p.get('/api/brand').json()['team_name']=='TEST TEAM'
+    assert Store(s.path).brand()=='TEST TEAM'
+    cid,vid=s.publish('test',['abc'])
+    assert p.get('/api/statistics/'+str(vid)).status_code==403
+    for i in range(5):
+        uid=s.register('person'+str(i),'Synthetic'+str(i),'test-password-123')
+        token,_=s.join();s.bind(token,uid)
+        aid,_=s.start(token,uid,cid)
+        with s.connect(True) as db: db.execute('UPDATE attempts SET started=started-10 WHERE id=?',(aid,))
+        assert s.submit(token,uid,aid,1,'abc')['review']=='accepted'
+        result=s.statistics(vid)
+        assert result['participants']==i+1
+        assert (result['overall']['accuracy'] is not None)==(i==4)
+        assert (result['sentences'][0]['cpm'] is not None)==(i==4)
+        s.release(token)
+    assert result['overall']['accuracy']==100
+    assert result['sentences'][0]['accuracy']==100
+    assert 'Synthetic' not in str(result) and 'user_id' not in str(result)
+    assert len(a.get('/api/admin/ranking/'+str(vid)).json())==5

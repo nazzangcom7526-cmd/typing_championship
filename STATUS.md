@@ -25,3 +25,13 @@
 - v0.4 메인 배너·키캡·다크 그린/라임 유지. 1~3위 시상대(2/1/3 배치), 공식 순위 TOP 100, 첫 공식 기록/개인 최고 기록 경신 표시, 제시 문장/입력 구분, 장문 입력 시 현재 위치 자동 스크롤, 짧은 화면 전환 효과(모션 감소 설정 지원) 추가.
 - 최고 기록 판정은 서버에서 동일 문장 버전의 기존 인정 기록과 비교(CPM, 정확도, 소요시간 순). 검토 중/무효 기록은 최고 기록 아님. DB 스키마 변경 없음.
 - pytest 13개, node 문법 검사, Chromium UI smoke 통과(시상대 테스트 선수 3명 포함). 실제 OS IME, 네트워크 부하, Windows EXE, 사내망 검증은 아직 없음. 관리자 UI와 정원 정책 그대로 유지. GitHub/Codex 커밋 미실행.
+
+
+## v0.8R — 2026-12-01 reconstructed from v0.5
+- Restores the requested 11/30 features; not a byte-identical recovery of the missing v0.8 archive.
+- Windows EXE starts a Tk launcher when double-clicked; start/stop, participant URL copy and admin launch. LAN opt-in, local admin only. Existing CLI remains available.
+- Participant rank endpoint removed; admin rank and Excel preserved. Participant sees own records plus version-scoped aggregate counts; averages require at least five distinct accepted participants. Sentence speed is available only for newly timed records. Equal-weight per-user averages. No names or IDs returned.
+- Editable team title persisted locally; generic default to avoid publishing organization details. Set desired team locally in admin. Offline text-free recreated SVG arena and separate HTML headings, Passion4Dream, Made by Famous, centered login/register.
+- Existing SQLite records retained via additive tables for settings and sentence timings. 100 active / 500 waiting unchanged.
+- Tests updated for privacy and aggregate threshold; Windows build workflow must run before downloadable EXE is verified. Actual Windows GUI and LAN load tests still required. HTTP is unencrypted; use only approved synthetic test environment. Launcher stops child process; confirm no games in progress before stopping.
+- Build: Actions > Build Windows prototype > Run workflow (main), then download Typing_Championship_Windows_Prototype artifact after successful test/build.

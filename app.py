@@ -66,6 +66,9 @@ def create_app(role, store=None, admin_key=None):
             if len(q)>=20: raise HTTPException(429,'잠시 후 다시 시도하세요.')
             q.append(now)
     if role=='participant':
+        @app.get('/api/brand')
+        def brand():
+            return {'team_name':store.brand()}
         @app.post('/api/join')
         def join(request:Request,response:Response):
             token,status=store.join(cookie(request) or None)
@@ -124,10 +127,16 @@ def create_app(role, store=None, admin_key=None):
         def history(request:Request):
             _,uid=authorized(request)
             with store.connect() as c:return [dict(r) for r in c.execute("SELECT c.title,v.number,a.cpm,a.accuracy,a.elapsed,a.review,a.ended FROM attempts a JOIN versions v ON v.id=a.version_id JOIN contests c ON c.id=v.contest_id WHERE a.user_id=? AND a.state='completed' ORDER BY a.ended DESC LIMIT 200",(uid,))]
-        @app.get('/api/rank/{version_id}')
-        def rank(request:Request,version_id:int):
-            authorized(request);return store.leaderboard(version_id)[:100]
+        @app.get('/api/statistics/{version_id}')
+        def statistics(request:Request,version_id:int):
+            authorized(request);return store.statistics(version_id)
     else:
+        @app.get('/api/admin/brand')
+        def admin_brand(request:Request):
+            admin_auth(request);return {'team_name':store.brand()}
+        @app.post('/api/admin/brand')
+        def update_brand(request:Request,data:dict):
+            admin_auth(request);return {'team_name':store.set_brand(str(data.get('team_name','')))}
         @app.post('/api/admin/login')
         def login(request:Request,response:Response,data:dict):
             auth_rate(request)
@@ -267,4 +276,9 @@ def main():
     try:admin.run(sockets=[admin_sock])
     finally:player.should_exit=True;worker.join(timeout=10);player_sock.close();admin_sock.close()
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    if getattr(sys,'frozen',False) and not sys.argv[1:]:
+        from championship.launcher import launch
+        launch()
+    else:
+        main()
